@@ -1,0 +1,70 @@
+{
+ "rows": [
+  {
+   "id": "1f3a9c02",
+   "sessionId": "s-manager",
+   "name": "today-abc-manager",
+   "kind": "bg",
+   "state": "working",
+   "where": "bg",
+   "cwd": "/home/me/hub",
+   "cluster": "today-abc",
+   "member": "manager"
+  },
+  {
+   "id": "2b4c8d11",
+   "sessionId": "s-250",
+   "name": "today-abc-250",
+   "kind": "bg",
+   "state": "done",
+   "where": "bg",
+   "cwd": "/home/me/work/abc-250",
+   "cluster": "today-abc",
+   "member": "250"
+  },
+  {
+   "id": "3c5d7e22",
+   "sessionId": "s-195",
+   "name": "today-abc-195",
+   "kind": "bg",
+   "state": "blocked",
+   "where": "bg",
+   "cwd": "/home/me/work/abc-195",
+   "cluster": "today-abc",
+   "member": "195"
+  },
+  {
+   "id": "4d6e6f33",
+   "sessionId": "s-346",
+   "name": "today-abc-346",
+   "kind": "bg",
+   "state": "working",
+   "where": "bg",
+   "cwd": "/home/me/work/abc-346",
+   "cluster": "today-abc",
+   "member": "346"
+  },
+  {
+   "id": "5e7f5a44",
+   "sessionId": "s-380",
+   "name": "today-abc-380",
+   "kind": "bg",
+   "state": "idle",
+   "where": "bg",
+   "cwd": "/home/me/work/abc-380",
+   "cluster": "today-abc",
+   "member": "380"
+  },
+  {
+   "id": "9a8b7c66",
+   "sessionId": "s-chat",
+   "name": "notes",
+   "kind": "cli",
+   "state": "idle",
+   "where": "tmux",
+   "cwd": "/home/me/notes",
+   "cluster": null,
+   "member": null
+  }
+ ]
+}

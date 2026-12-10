@@ -1,0 +1,189 @@
+# fleet: the sessions of one computer
+
+An illustrated tutorial of a day with fleet, in a set-up step and seven more, is [index.html](index.html), served at https://petmakris.github.io/fleet/.
+
+Fleet is three things on the computer it runs on. It knows no other computer: no hub, remote shell, machine name, owner,
+journal, cache or text index. Nothing leaves the computer.
+
+- **A live session list:** what `claude agents --json` returns.
+- **Clusters:** a small record per cluster, plus facts that plain code reads from transcripts.
+- **A Ghostty tab opener:** a tab running `claude attach <exact id>`.
+
+It uses only documented `claude` commands: `agents --json`, `stop`, `rm`, `attach`, `--bg`, `--name`,
+`--settings` and `--permission-mode`. It never reads under an account folder's `jobs`, `daemon` or `sessions`.
+Nothing polls: the hook runs after each answer, and a read happens when someone asks.
+
+## Install
+
+1. In Claude Code: `/plugin marketplace add petmakris/fleet`, then `/plugin install fleet@fleet`.
+2. Still in Claude Code: `! fleet install`. Claude Code puts a plugin's `bin` on `PATH` only inside its sessions, so a
+   plain terminal has no `fleet` until this runs. It writes a small `fleet` into `~/.local/bin` (`FLEET_BIN_DIR`) that
+   remembers where the plugin is, adds that folder to `PATH` in `~/.zshrc` or `~/.bashrc` (`FLEET_RC`) when a new
+   login shell lacks it, and makes `$FLEET_HOME` private. After a plugin update moves the plugin, the command asks
+   `claude plugin list --json` where it went and remembers that. It never overwrites another program named `fleet`.
+3. Open a new terminal. `fleet doctor` checks Python 3.9+, `claude`, the plugin, the command, `PATH`, `$FLEET_HOME`
+   and Ghostty, one line each (`ok`, `fix`, `warn`, `FAIL`), and changes nothing. Exit 0 when nothing is `fix` or
+   `FAIL`.
+
+Ghostty is needed only for `fleet open`; everything else works without it.
+
+## Verbs
+
+All verbs act on this computer. TARGET is `<cluster>/<short>` or an exact 8-hex id. Exit codes: 0 done, 1 refused
+with one line on stderr, 2 bad arguments.
+
+| Verb | Does |
+|---|---|
+| `fleet sessions [--json]` | Live rows: `id`, `sessionId`, `name`, `kind` (bg, cli), `state`, `where` (bg, tmux, terminal), `cwd`, `cluster`, `member`. |
+| `fleet cluster start <spec.json\|->` | Starts every member, manager first, and saves the record. Prints `short id state` per member. |
+| `fleet cluster add <cluster> <short> --folder F [--account DIR] --task T [--ticket K]` | Starts one more member. |
+| `fleet cluster list [--json]` | Cluster names with counts by state. |
+| `fleet cluster show <cluster> [--json]` | Members, overlaps, who owes, and the manager's answer after the last brief. |
+| `fleet cluster brief <cluster> TEXT` | One line to the manager's inbox. Prints `sent to manager (idle\|busy)`. |
+| `fleet cluster end <cluster> [--rm]` | `claude stop` per running member. `--rm` also runs `claude rm` and moves the record to `clusters/ended/`. |
+| `fleet open TARGET [--print]` | Steps in. `--print` writes the command line and opens nothing. |
+| `fleet stop TARGET` | `claude stop <id>` for a background session; an interactive one is refused. |
+| `fleet tail TARGET [--turns N] [--json]` | The last N turns of the transcript, read by plain code. |
+| `fleet ui [url] [--host] [--port]` | Serves the page on loopback (`fleet_page.py`), or prints its sign-in link. |
+| `fleet doctor` | Checks this computer is ready for fleet; changes nothing (`fleet_doctor.py`). |
+| `fleet install` | Fixes what doctor marks `fix`: the `fleet` command, `PATH`, `$FLEET_HOME`. |
+
+## Modules
+
+| File | Role |
+|---|---|
+| `fleet.py` | The CLI, the session list (`sessions_rows`), `stop_target`, starting a background session, the inbox socket (`post`). |
+| `fleet_cluster.py` | The cluster record: `load`, `names`, `start`, `add`, `end`, `brief`, `listing`, the per-account list (`live`). |
+| `fleet_watch.py` | The facts files and `show(cluster)`, the `fleet cluster show --json` answer; `turns` for `fleet tail`. |
+| `fleet_tab.py` | `open(target)`: resolve, dedupe by tty, open a Ghostty tab. |
+| `fleet_hook.py`, `hooks/watch.sh` | The Stop and SessionEnd hook. |
+| `fleet_page.py`, `ui/` | The local page: Clusters and Sessions views. |
+| `fleet_doctor.py` | `fleet doctor` and `fleet install`: the checks, the `fleet` command it writes, the `PATH` line. |
+
+## Clusters
+
+A spec names the cluster, one permission mode and the members; exactly one member has `role: manager`.
+
+```json
+{ "name": "today-x", "permission_mode": "auto",
+  "members": [
+    {"short": "manager", "role": "manager", "folder": "~/a", "task": "..."},
+    {"short": "346", "folder": "~/b", "account": "~/.claude-a", "ticket": "ABC-346", "task": "..."} ] }
+```
+
+Each member starts as `claude --bg --name <cluster>-<short> --permission-mode <mode> --settings <json>
+"<preamble + task>"`, with its folder as the working folder. The account is `CLAUDE_CONFIG_DIR`, except that the
+default account `~/.claude` runs with the variable unset (gate G1). The settings are `FLEET_HOME`,
+`crossSessionInbound: accept` and `worktree.bgIsolation: none`, because members write to real checkouts. The id is
+found by a bounded wait of at most 10 s for that one start.
+
+`cluster start` refuses an existing cluster name, a short name used twice, a folder the account does not trust, a
+name a live session already has, and a project that sets `crossSessionInbound: hold`. It checks all of them before
+it starts anything. One cluster has one permission mode, because a receiver holds a message from a sender in a
+different mode. One cluster stays inside one group of linked account folders.
+
+## State
+
+| Fact | Source |
+|---|---|
+| Running, state, pid, folder, exact id | `claude agents --json`, run once per account folder the records name and merged by `sessionId` |
+| Doing now, files, branch, reports | the member's transcript |
+| Its tab | Ghostty's terminals and `ps` |
+
+The list is shared only between account folders whose `jobs` and `sessions` are links, so each distinct folder is
+asked. Each account folder runs its own daemon (gate G1), and linked folders list the same sessions.
+
+`$FLEET_HOME/clusters/<name>.json` is the one record: the spec plus `sessionId`, `id` and `started_at` per member.
+Only `start`, `add` and `end` write it. `clusters/<name>/<short>.facts.json` holds file paths, the branch, the repo,
+times, the byte offset read to and, for the manager only, its inbox socket. It never holds prompt or answer text.
+Only the member's own hook writes it, so no lock is needed, and it can be rebuilt from the transcript.
+`clusters/<name>/brief.json` holds the time of the last brief.
+
+## Watcher
+
+The Stop and SessionEnd hook reads `session_id`, looks for it in `clusters/*.json`, and exits 0 at once for a
+non-member. For a member it starts a detached child that reads only what the transcript gained since the saved
+offset, then exits 0. `fleet cluster show` and the page read the same way, on the spot, for members that are
+working, without saving.
+
+| Field | How |
+|---|---|
+| state | `working`/`busy` → working; `blocked`/`waiting` → waiting (on its user); `done`; `failed`; `idle`; in the record but in no list → gone; the list did not answer → unknown |
+| quiet | Age of the transcript file while working (`quiet_since`, `quiet_min`) |
+| doing | Not stored. The newest tool call's name and target, else the first line of the last answer, cut to 120 characters |
+| files | `file_path` of Edit, Write, MultiEdit and NotebookEdit calls, as real paths, with the last time |
+| branch | The records' `gitBranch` |
+| repo | One `git -C <folder> rev-parse --show-toplevel` in the hook's child |
+| ticket | The record's `ticket`, else the first `[A-Z][A-Z0-9]+-\d+` in the branch |
+| asked_at | The manager's newest successful SendMessage to `<cluster>-<short>`, or the member's newest message received from the manager |
+| reported_at | The member's newest successful SendMessage to the manager's name or to its socket address, or the manager's newest message received from the member |
+| owes | `asked_at` is newer than `reported_at` |
+| overlaps | Same real file, same ticket, or same repo and branch; each with a one-sentence `what` |
+| answer | The manager's newest answer after the last brief, `{at, text}`, read when drawn |
+
+A SendMessage call is `tool_use` with `input.to` (a session name, or `uds:<socket>` when replying to a message). A
+received message is a user record holding `<cross-session-message ... from-name="<name>">` (gate G4).
+
+## Manager and broadcast
+
+The manager is an ordinary background member. `skills/fleet/SKILL.md` teaches it five moves: start and end
+members, answer from `fleet cluster show --json`, give work with one SendMessage per member, receive reports in
+its inbox, and wait with `notify_when_idle`. Each member's first task starts with a three-line preamble.
+
+Broadcast is the manager's own SendMessage, one per member; fleet stores no message. A busy member reads a
+message only at its next tool round (measured 6 to 42 s), so a broadcast is not an interrupt. The only plain-code
+send is `brief`, through `post()`, to the socket the manager's own Stop hook noted (gate G3).
+
+## Step in
+
+1. **Resolve.** The record gives `sessionId`, account folder and folder. `agents --json` for that account gives the
+   exact 8-hex id and the kind. A name is never passed to `attach`, which accepts a name prefix.
+2. **Dedupe.** One `osascript` lists every Ghostty terminal's `tty`; `ps -t <tty> -o command=` is searched for
+   `claude attach <id>`. On a match: `select tab`, `focus`, `activate window`.
+3. **Open.** Otherwise `new tab ... with configuration` (a new window when none is open): `command` is the absolute
+   claude path with `attach <id>` (a scripted tab has no PATH), `initial working directory` the member's folder,
+   `environment variables` `CLAUDE_CONFIG_DIR=<account folder>`; then the tab's `name override` is
+   `<cluster>/<short>`.
+
+`attach` adds a viewer; the background process stays the only writer. Fleet never runs `--resume` on a listed
+session.
+
+| Case | Result |
+|---|---|
+| Interactive, in a Ghostty tab | Focuses that tab, found by the session's tty |
+| Interactive elsewhere | Exit 1: "open in another terminal (pid N)", or the tmux attach line |
+| In the record, in no list | Exit 1: "not running", plus `claude --resume <full sessionId>` to run by hand |
+| `agents --json` did not answer | Exit 1: "cannot read the session list"; never guesses |
+| Not macOS, or no Ghostty, or `--print` | Prints the attach line, exit 0 |
+
+## Gates (9 December 2026)
+
+Each gate ran once with scratch sessions on a personal account (`~/.claude-second`, and the default account for
+G4's manager), stopped and removed after. Claude Code 2.1.337 on Linux, 2.1.340 and Ghostty 1.4.0 on macOS.
+
+| Gate | Command | Result |
+|---|---|---|
+| G1 account | `CLAUDE_CONFIG_DIR=~/.claude-second claude --bg --name flg1-probe ...`, then `/proc/<pid>/environ` of the session | Pass. The session process carries `CLAUDE_CONFIG_DIR=~/.claude-second`. Each account folder starts its own daemon, and linked folders list the same sessions. `CLAUDE_CONFIG_DIR=~/.claude` reads `~/.claude/.claude.json`, not `~/.claude.json`, so a trusted folder was refused: the default account runs with the variable unset. |
+| G2 Ghostty | `osascript` on a macOS computer: `new tab in front window with configuration` (command `~/.local/bin/claude attach 02eebbb6`, no `CLAUDE_CONFIG_DIR`), `set name override of t`, then a tty match, `select tab`, `focus`, `activate window`, `close tab` | Pass. The tab attached and stayed attached (20 s); `ps -t ttys015` showed `claude attach 02eebbb6`; `select tab` and `focus` made it the selected tab; the name override read back. `attach` did not need `CLAUDE_CONFIG_DIR` (the folders are linked); fleet still sets it. |
+| G3 socket | A Stop hook in `--settings` writing `CLAUDE_CODE_MESSAGING_SOCKET` | Pass. The hook saw the session's socket (`/run/user/1001/cc-socks/<pid>.sock`). |
+| G4 SendMessage | Manager (default account) and member (second account), both `bypassPermissions`, messaging each other | Pass. The sender's transcript has `tool_use` SendMessage with `input.to` (`flg-m1`, or `uds:<socket>` when it replied); the receiver's has a user record with `<cross-session-message from="uds:..." from-name="flg-manager">`. Messages crossed the two account folders. A send to a name not yet running failed with `success: false`. |
+| G5 resume | `claude stop e66fb751`, then `claude --bg --resume <full id> "..."` | Fail. It printed "session e66fb751 is already running in the background, so this started a copy as 5d763847". Restarting a stopped member stays out of scope. `claude agents --json --all` lists a stopped session with no pid. |
+| G6 fail open | env's `_resume <sid>` and `_guard` with `CLAUDE_FLEET_PLUGIN_DIR` pointing at an empty folder | Pass. Both exit 0 and print nothing. |
+| G7 speed | `fleet_watch.records` and `gain` on the largest personal transcript | Pass. 75,846,939 bytes, 3,863 records, read and folded in 0.27 s; "doing now" in 0.002 s. The largest transcript on the computer is 290 MB, about 1 s at that rate, inside the hook's 5 s even before the detached child. |
+
+Also checked: env's launcher keeps a preset `CLAUDE_CONFIG_DIR` (`libexec/claude/launch:383-401`). Only the pair
+`bypassPermissions`/`bypassPermissions` was tried for messaging; a cluster uses one mode, so no other pair occurs.
+
+## Found in the live smoke (9 December 2026)
+
+A two-member scratch cluster was started, shown, printed for `open`, and ended with `--rm` on a computer where
+`FLEET_CLAUDE_BIN` is the owner's launcher.
+
+- **`claude stop` must run on the session's own account folder.** Run from a shell set to another account folder,
+  the stop reached another daemon, and the session's own daemon started it again as a `--resume` process that no
+  list showed. Fleet runs `stop` and `rm` with each member's own `CLAUDE_CONFIG_DIR`; `cluster end` left no process.
+- **A launcher in `FLEET_CLAUDE_BIN` may override the permission mode.** The owner's launcher prepends
+  `--dangerously-skip-permissions`, so a member asked for `--permission-mode default` ran as `bypassPermissions`.
+  Every member goes through the same launcher, so they still share one mode.
+- **An owner-guard hook from the old session index blocks a member's first prompt** ("UserPromptSubmit operation
+  blocked by hook"). Clusters need that hook removed from the account's settings.

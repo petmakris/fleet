@@ -1,0 +1,129 @@
+{
+ "clusters": [
+  {
+   "name": "today-abc",
+   "permission_mode": "auto",
+   "members": [
+    {
+     "short": "manager",
+     "role": "manager",
+     "name": "today-abc-manager",
+     "id": "1f3a9c02",
+     "sessionId": "s-manager",
+     "state": "working",
+     "quiet_min": 0,
+     "quiet_since": null,
+     "doing": "Reading 250's report, asking 346 about the shared file",
+     "folder": "hub",
+     "account": "~/.claude-a",
+     "ticket": null,
+     "branch": null,
+     "repo": null,
+     "files": [],
+     "asked_at": null,
+     "reported_at": null,
+     "owes": false
+    },
+    {
+     "short": "250",
+     "role": "member",
+     "name": "today-abc-250",
+     "id": "2b4c8d11",
+     "sessionId": "s-250",
+     "state": "done",
+     "quiet_min": 0,
+     "quiet_since": null,
+     "doing": "Pushed ABC-250 branch, tests green",
+     "folder": "work/abc-250",
+     "account": "~/.claude-a",
+     "ticket": "ABC-250",
+     "branch": null,
+     "repo": null,
+     "files": [],
+     "asked_at": null,
+     "reported_at": 1796803343.8101845,
+     "owes": false
+    },
+    {
+     "short": "195",
+     "role": "member",
+     "name": "today-abc-195",
+     "id": "3c5d7e22",
+     "sessionId": "s-195",
+     "state": "blocked",
+     "quiet_min": 0,
+     "quiet_since": null,
+     "doing": "Asks: keep the old CSV column or drop it?",
+     "folder": "work/abc-195",
+     "account": "~/.claude-a",
+     "ticket": "ABC-195",
+     "branch": null,
+     "repo": null,
+     "files": [],
+     "asked_at": null,
+     "reported_at": null,
+     "owes": true
+    },
+    {
+     "short": "346",
+     "role": "member",
+     "name": "today-abc-346",
+     "id": "4d6e6f33",
+     "sessionId": "s-346",
+     "state": "working",
+     "quiet_min": 3,
+     "quiet_since": null,
+     "doing": "Running gradle test, 3 min in",
+     "folder": "work/abc-346",
+     "account": "~/.claude-a",
+     "ticket": "ABC-346",
+     "branch": null,
+     "repo": null,
+     "files": [],
+     "asked_at": null,
+     "reported_at": null,
+     "owes": true
+    },
+    {
+     "short": "380",
+     "role": "member",
+     "name": "today-abc-380",
+     "id": "5e7f5a44",
+     "sessionId": "s-380",
+     "state": "idle",
+     "quiet_min": 0,
+     "quiet_since": null,
+     "doing": "Reported, waiting for its next task",
+     "folder": "work/abc-380",
+     "account": "~/.claude-a",
+     "ticket": "ABC-380",
+     "branch": null,
+     "repo": null,
+     "files": [],
+     "asked_at": null,
+     "reported_at": 1796805143.8101845,
+     "owes": false
+    }
+   ],
+   "overlaps": [
+    {
+     "kind": "file",
+     "what": "346 and 380 both edited PriceListService.java",
+     "members": [
+      "346",
+      "380"
+     ]
+    },
+    {
+     "kind": "ticket",
+     "what": "195 and 250 both name the CSV export column",
+     "members": [
+      "195",
+      "250"
+     ]
+    }
+   ],
+   "answer": null
+  }
+ ]
+}

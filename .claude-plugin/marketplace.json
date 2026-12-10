@@ -1,0 +1,17 @@
+{
+  "name": "fleet",
+  "owner": {
+    "name": "Petros Makris",
+    "url": "https://github.com/petmakris"
+  },
+  "metadata": {
+    "description": "fleet: many Claude Code sessions on one computer, run as clusters with a manager."
+  },
+  "plugins": [
+    {
+      "name": "fleet",
+      "source": "./",
+      "description": "This computer's Claude Code sessions: the live list, named clusters of background sessions with a manager that steers them, and a Ghostty tab into any session, on a local page or from the CLI."
+    }
+  ]
+}

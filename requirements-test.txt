@@ -1,0 +1,3 @@
+# What the test suite runs with; the plugin itself needs only Python 3.9+ and its standard library.
+pytest==8.4.2
+pytest-xdist==3.8.0
