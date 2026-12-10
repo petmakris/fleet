@@ -1,7 +1,7 @@
 # fleet
 
 A Claude Code plugin: this computer's sessions, clusters of them with a manager, and a Ghostty tab into any one. Split
-out of claude-annotate on 9 December 2026 with its history. The design, verbs, state and the gates measured before the
+out of claude-annotate (now glasshouse) on 9 December 2026 with its history. The design, verbs, state and the gates measured before the
 build are `docs/fleet.md`; a change that makes it untrue fixes that file in the same commit.
 
 - **Public repo.** No machine, host, company or account names in code, tests or docs.
