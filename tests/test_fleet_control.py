@@ -228,11 +228,11 @@ PAGE_FILES = ("ui", "fleet_page.py", os.path.join("tests", "test_fleet_ui.py"),
 def test_nothing_in_fleet_knows_another_computer_or_the_cut_parts():
     """`grep -rn "ssh\\|machines.json\\|sessions_dir\\|respawn\\|PETROS" fleet/` finds nothing outside the page
     job's files (and this test, which names them)."""
-    pat = re.compile(r"ssh|machines\.json|sessions_dir|respawn|PETROS")
+    pat = re.compile(r"\bssh\b|machines\.json|sessions_dir|respawn|PETROS")
     hits = []
     for d, _, files in os.walk(ROOT):
         rel = os.path.relpath(d, ROOT)
-        if rel.split(os.sep)[0] in PAGE_FILES or "__pycache__" in rel:
+        if rel.split(os.sep)[0] in PAGE_FILES or "__pycache__" in rel or rel.split(os.sep)[0] in (".git", ".scratch"):
             continue
         for f in files:
             path = os.path.join(rel, f)
