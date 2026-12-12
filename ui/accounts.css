@@ -79,5 +79,6 @@ button.ac-mi:hover, button.ac-mi:focus-visible { background: var(--sel); outline
 #ac-bar .bar-btns { display: flex; gap: 8px; flex: none; align-self: center; }
 #ac-bar .w, #ac-bar .u { display: block; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
 #ac-bar .w b, #ac-bar .u b { color: var(--text); }
-body.ac-has-bar main { padding-bottom: 240px; }
+body.ac-has-bar main { padding-bottom: max(240px, var(--ac-bar-room, 0px)); }
+@media (max-width: 700px) { #ac-bar { max-height: 38vh; } }
 @media (max-width: 900px) { button.ac-tag, .ac-mi { min-height: 44px; } .cu-list label { min-height: 44px; } }

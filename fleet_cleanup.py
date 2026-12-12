@@ -177,9 +177,9 @@ def suggest(data):
             n = sum(1 for i in items if not i["keep"])
             out.append({"kind": "hide-many", "id": "hide|" + p["name"], "profile": p["name"], "login": login,
                         "command": p.get("command") or "", "items": items, "keepWhy": kept["why"],
-                        "title": "%d %s nobody signed in to %s in sessions of profile %s" % (
-                            len(items), "server" if len(items) == 1 else "servers",
-                            "shows" if len(items) == 1 else "show", p["name"]),
+                        "title": "%d %s in sessions of profile %s %s a sign-in nobody did" % (
+                            len(items), "server" if len(items) == 1 else "servers", p["name"],
+                            "needs" if len(items) == 1 else "need"),
                         "text": "Each one says “needs sign-in” and gives no tools. Hiding writes it into profile "
                                 "%s's off list; the login keeps it." % p["name"],
                         "why": "%s, so the list is easy to read.%s" % (

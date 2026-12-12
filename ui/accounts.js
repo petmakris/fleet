@@ -313,7 +313,7 @@ function describe(c) {
 
 function renderBar() {
   const old = $("ac-bar");
-  if (!AC.staged.size || AC.mode !== "accounts" || $("view-skills").hidden) { if (old) old.remove(); document.body.classList.remove("ac-has-bar"); return; }
+  if (!AC.staged.size || AC.mode !== "accounts" || $("view-skills").hidden) { if (old) old.remove(); document.body.classList.remove("ac-has-bar"); roomForBar(); return; }
   const list = [...AC.staged.values()], items = [], byProf = {};
   for (const c of list) if (c.kind === "hide") (byProf[c.profile] = byProf[c.profile] || []).push(c);
   for (const [p, hs] of Object.entries(byProf)) {
@@ -329,7 +329,17 @@ function renderBar() {
       el("button", { type: "button", class: "act primary", id: "ac-save", disabled: AC.busy, click: save }, AC.busy ? "Saving…" : "Save")));
   if (old) old.replaceWith(bar); else document.body.append(bar);
   document.body.classList.add("ac-has-bar");
+  roomForBar();
 }
+
+// The bar is fixed at the bottom: the page keeps that much room under its last row, and a row scrolled into view
+// stops above the bar, so nothing under it is out of reach.
+function roomForBar() {
+  const bar = $("ac-bar"), h = bar ? bar.offsetHeight + 24 : 0;
+  document.documentElement.style.scrollPaddingBottom = h ? h + "px" : "";
+  document.body.style.setProperty("--ac-bar-room", h + "px");
+}
+addEventListener("resize", roomForBar);
 
 async function save() {
   if (AC.busy || !AC.staged.size) return;
