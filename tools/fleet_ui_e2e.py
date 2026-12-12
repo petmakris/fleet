@@ -276,6 +276,10 @@ def main():
                 assert not [w for w in writes() if "/api/profiles/folder" in w], writes()  # staged, not written
                 gap = page.evaluate("getComputedStyle(document.getElementById('st-main')).paddingBottom")
                 assert int(float(gap[:-2])) >= 150, gap  # room under the page for the fixed bar
+                # counted with the start command the new profile prefers, not the first login
+                page.evaluate("ST.data.profiles.find((p) => p.name === 'personal').prefer = '@work'; stDraw()")
+                assert "@work" in page.inner_text("#st-bar") and "@main" not in page.inner_text("#st-bar"), page.inner_text("#st-bar")
+                page.evaluate("ST.data.profiles.find((p) => p.name === 'personal').prefer = '@main'; stDraw()")
                 page.locator("#st-revert").click()
                 expect(page.locator("#st-bar")).to_have_count(0)
                 expect(page.locator(".st-after")).to_have_count(0)

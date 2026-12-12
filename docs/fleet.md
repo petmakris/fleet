@@ -92,7 +92,7 @@ every start command and every profile, and the page only shows the answer. From 
    profile turns off) and every missing tool, grouped by reason, each with its fix;
 4. **Your profiles.** One card per profile with what it adds and turns off and its whole folder tree. Each folder
    row has one "Move to" menu; "Add a folder" takes a listed folder or a typed path. A move is staged: the bar at
-   the bottom says what the folder will gain and lose with the first command, and nothing is written before Save
+   the bottom says what the folder will gain and lose with its new profile's preferred command (else the first), and nothing is written before Save
    (one `POST /api/profiles/folder` per folder). "Edit this profile's switches" opens the switches editor
    described below;
 5. the start commands with one sentence each, then the folders without a profile, then the tools that no start

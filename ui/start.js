@@ -309,9 +309,11 @@ function stSwitches(name) {  // the old editor of profiles.js, for a profile's o
 // ---- the save bar: staged moves, what each folder gains and loses, Revert and Save
 
 function stChanges() {
-  const d = ST.data, cmd = d.commands.length ? d.commands[0].name : null, now = stFolders(), out = [];
+  const d = ST.data, first = d.commands.length ? d.commands[0].name : null, now = stFolders(), out = [];
   for (const [path, prof] of ST.staged) {
-    const f = now.find((x) => x.path === path), was = stSavedProfile(path), below = now.filter((x) => x.path.startsWith(path + "/") && stSavedProfile(x.path) !== x.profile).length;
+    const f = now.find((x) => x.path === path), was = stSavedProfile(path);
+    // counted with the start command the folder will be used with: the new profile's preferred one (work on the work login)
+    const cmd = stPrefer(f.profile) || stPrefer(was) || first, below = now.filter((x) => x.path.startsWith(path + "/") && stSavedProfile(x.path) !== x.profile).length;
     let text = f.display + " will get " + stProfile(f.profile) + (below ? ", and so will " + stPlural(below, "folder") + " below it" : "") + ".";
     if (cmd && was !== f.profile) {
       const tools = d.tools.filter((t) => t.reachable).flatMap(stSplit), gain = tools.filter((t) => !stIsOn(t, cmd, was) && stIsOn(t, cmd, f.profile)).map((t) => t.label), lose = tools.filter((t) => stIsOn(t, cmd, was) && !stIsOn(t, cmd, f.profile)).map((t) => t.label);
