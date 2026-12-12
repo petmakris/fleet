@@ -77,8 +77,10 @@ def test_compare_reads_every_account_through_claude_with_its_config_dir(tmp_path
     os.symlink(str(home / ".claude" / "settings.json"), str(home / ".claude-twin" / "settings.json"))
     stub_dir = tmp_path / "stub"
     put(str(stub_dir / "answers.json"), {
-        "plugins": {".claude": [{"id": "notes@m", "enabled": True}], ".claude-work": [{"id": "notes@m", "enabled": False}]},
-        "mcp": {".claude": "claude.ai Mail: https://x - ✔ Connected\n", ".claude-work": "claude.ai Mail: https://x - ✔ Connected\n"},
+        "plugins": {".claude": [{"id": "notes@m", "enabled": True}], ".claude-work": [{"id": "notes@m", "enabled": False}],
+                    ".claude-twin": [{"id": "notes@m", "enabled": True}]},
+        "mcp": {".claude": "claude.ai Mail: https://x - ✔ Connected\n", ".claude-work": "claude.ai Mail: https://x - ✔ Connected\n",
+                ".claude-twin": "claude.ai Mail: https://x - ! Needs authentication\n"},
         "broken": [".claude-spare"]})
     bin_ = stub_dir / "claude"
     put(str(bin_), STUB % sys.executable)
@@ -87,11 +89,15 @@ def test_compare_reads_every_account_through_claude_with_its_config_dir(tmp_path
     ctx = sk.Ctx(home=str(home), config_dir=str(home / ".claude"), claude_bin=str(bin_))
     d = acc.compare(ctx, skills_env={"sources": []})
     names = [a["name"] for a in d["accounts"]]
-    assert names == ["~/.claude", "~/.claude-spare", "~/.claude-work"]
+    # a dir that shares its settings.json is still its own login, so its own column, marked as sharing
+    assert names == ["~/.claude", "~/.claude-twin", "~/.claude-spare", "~/.claude-work"]
     assert d["accounts"][0]["shared"] == ["~/.claude-twin"]
+    assert d["accounts"][1]["shared"] == ["~/.claude"]
     rows = {(r["group"], r["id"]): r["cells"] for r in d["rows"]}
-    assert rows[("plugin", "notes@m")] == {"~/.claude": "on", "~/.claude-spare": "not installed", "~/.claude-work": "off"}
-    assert rows[("mcp", "claude_ai_Mail")] == {"~/.claude": "connected", "~/.claude-spare": "unknown", "~/.claude-work": "denied"}
+    assert rows[("plugin", "notes@m")] == {"~/.claude": "on", "~/.claude-twin": "on", "~/.claude-spare": "not installed",
+                                          "~/.claude-work": "off"}
+    assert rows[("mcp", "claude_ai_Mail")] == {"~/.claude": "connected", "~/.claude-twin": "needs sign-in",
+                                               "~/.claude-spare": "unknown", "~/.claude-work": "denied"}
     assert any("~/.claude-spare: its MCP servers could not be read" in n for n in d["notes"])
 
 

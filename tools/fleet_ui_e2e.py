@@ -257,10 +257,10 @@ def main():
                 expect(page.locator("#ac-plugin table")).to_be_visible()
                 expect(page.locator("#n-differ")).to_contain_text("11 differences")
                 heads = page.locator("#ac-plugin thead th").all_inner_texts()
-                assert any("~/.claude-work" in h for h in heads) and any("also ~/.claude-second" in h for h in heads), heads
+                assert any("~/.claude-work" in h for h in heads) and any("~/.claude-second" in h and "settings shared with ~/.claude" in h for h in heads), heads
                 assert page.locator("tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
                 row = page.locator("#ac-plugin tbody tr", has_text="lint")
-                assert row.locator(".ac-tag").all_inner_texts() == ["off", "on", "not installed"], row.inner_text()
+                assert row.locator(".ac-tag").all_inner_texts() == ["off", "off", "on", "not installed"], row.inner_text()
                 expect(page.locator("#ac-notes")).to_contain_text("could not be read")
                 page.screenshot(path=os.path.join(SHOTS, "accounts.png"), full_page=True)
                 page.locator("#ac-only button", has_text="Everything").click()

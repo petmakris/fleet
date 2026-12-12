@@ -48,7 +48,7 @@ function render() {
   const accts = d.accounts || [];
   const head = el("tr", {}, el("th", { class: "ac-name", scope: "col" }, "Name"),
     ...accts.map((a) => el("th", { scope: "col", title: a.shared.length ? "Same settings as " + a.shared.join(", ") : a.name },
-      el("div", { class: "ac-acct" }, a.name), a.shared.length ? el("div", { class: "ac-also dim" }, "also " + a.shared.join(", ")) : null)));
+      el("div", { class: "ac-acct" }, a.name), a.shared.length ? el("div", { class: "ac-also dim" }, "settings shared with " + a.shared.join(", ")) : null)));
   const blocks = [];
   for (const [g, label, hint] of GROUPS) {
     const all = (d.rows || []).filter((r) => r.group === g);

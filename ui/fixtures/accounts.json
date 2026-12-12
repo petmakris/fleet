@@ -8,6 +8,13 @@
    "bad": ""
   },
   {
+   "name": "~/.claude-second",
+   "shared": [
+    "~/.claude"
+   ],
+   "bad": ""
+  },
+  {
    "name": "~/.claude-work",
    "shared": [],
    "bad": ""
@@ -26,6 +33,7 @@
    "sub": "market",
    "cells": {
     "~/.claude": "off",
+    "~/.claude-second": "off",
     "~/.claude-work": "on",
     "~/.claude-spare": "not installed"
    },
@@ -38,6 +46,7 @@
    "sub": "market",
    "cells": {
     "~/.claude": "on",
+    "~/.claude-second": "on",
     "~/.claude-work": "on",
     "~/.claude-spare": "not installed"
    },
@@ -50,6 +59,7 @@
    "sub": "market",
    "cells": {
     "~/.claude": "on",
+    "~/.claude-second": "on",
     "~/.claude-work": "not installed",
     "~/.claude-spare": "not installed"
    },
@@ -62,6 +72,7 @@
    "sub": "",
    "cells": {
     "~/.claude": "connected",
+    "~/.claude-second": "needs sign-in",
     "~/.claude-work": "absent",
     "~/.claude-spare": "unknown"
    },
@@ -74,6 +85,7 @@
    "sub": "claude.ai connector",
    "cells": {
     "~/.claude": "connected",
+    "~/.claude-second": "needs sign-in",
     "~/.claude-work": "connected",
     "~/.claude-spare": "unknown"
    },
@@ -86,6 +98,7 @@
    "sub": "",
    "cells": {
     "~/.claude": "denied",
+    "~/.claude-second": "denied",
     "~/.claude-work": "denied",
     "~/.claude-spare": "unknown"
    },
@@ -98,6 +111,7 @@
    "sub": "",
    "cells": {
     "~/.claude": "needs sign-in",
+    "~/.claude-second": "needs sign-in",
     "~/.claude-work": "connected",
     "~/.claude-spare": "unknown"
    },
@@ -110,6 +124,7 @@
    "sub": "",
    "cells": {
     "~/.claude": "absent",
+    "~/.claude-second": "absent",
     "~/.claude-work": "failed",
     "~/.claude-spare": "unknown"
    },
@@ -122,6 +137,7 @@
    "sub": "notes",
    "cells": {
     "~/.claude": "every session",
+    "~/.claude-second": "every session",
     "~/.claude-work": "every session",
     "~/.claude-spare": "off"
    },
@@ -134,6 +150,7 @@
    "sub": "notes",
    "cells": {
     "~/.claude": "typed only",
+    "~/.claude-second": "typed only",
     "~/.claude-work": "typed only",
     "~/.claude-spare": "off"
    },
@@ -146,6 +163,7 @@
    "sub": "Your skills",
    "cells": {
     "~/.claude": "every session",
+    "~/.claude-second": "every session",
     "~/.claude-work": "name only",
     "~/.claude-spare": "every session"
    },
@@ -158,6 +176,7 @@
    "sub": "Your skills",
    "cells": {
     "~/.claude": "every session",
+    "~/.claude-second": "every session",
     "~/.claude-work": "every session",
     "~/.claude-spare": "every session"
    },

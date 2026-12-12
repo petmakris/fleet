@@ -101,7 +101,7 @@ plugin copy is read only. Every settings change is also kept in `$FLEET_HOME/set
 script that rewrites `settings.json` can apply it again.
 
 **Accounts side by side** (`GET /api/accounts`, `fleet_accounts.py`; the Skills tab's second view, added 12 December
-2026). One column per account (accounts that share one `settings.json` are one column) and one row per plugin, MCP
+2026). One column per config folder, always: folders that share one `settings.json` are still separate logins with their own `.claude.json`, MCP servers and claude.ai connectors, so each gets its own column, marked "settings shared with" the others (12 December 2026) and one row per plugin, MCP
 server and skill, so what one account has and another lacks shows at once. It opens on "Only differences". Read-only.
 
 | Rows | Words | Read from |

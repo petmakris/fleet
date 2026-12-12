@@ -2,8 +2,9 @@
 
 Stdlib only, Python 3.9+, imports only fleet_skills. Read-only: it never writes a file or changes a setting.
 
-One column per account, as fleet_skills.config_dirs lists them (accounts whose settings.json is one file are one
-column, with the other names in `shared`). Three groups of rows:
+One column per config dir, always. Two dirs whose settings.json is one file (a symlink) are still two logins: they
+share plugin switches and skill modes, but each has its own `.claude.json`, MCP servers and claude.ai connectors, so
+each gets its own column, marked with the dirs it shares its settings with (`shared`). Three groups of rows:
 
   plugin  every plugin any account has installed: on, off or not installed. From `claude plugin list --json` run with
           CLAUDE_CONFIG_DIR set to the account (documented: the config dir holds the installed plugins and settings).
@@ -159,12 +160,13 @@ def build(cfgs, plugins, mcps, denied, sources):
                 cells[n] = mcps[n][k][1] if k in mcps[n] else "absent"
         rows.append(_row("mcp", k, keys[k], cells, "claude.ai connector" if keys[k].startswith("claude.ai ") else ""))
 
+    of = {c["name"]: c.get("of") or c["name"] for c in cfgs}  # the name fleet_skills keys a column's skills by
     for src in sources:
         for s in src.get("c", []):
             cells = {}
             for n in names:
-                on = (src.get("on") or {}).get(n, True)
-                mode = (s.get("mode") or {}).get(n, "on")
+                on = (src.get("on") or {}).get(of[n], True)
+                mode = (s.get("mode") or {}).get(of[n], "on")
                 cells[n] = MODE_WORD.get(mode, mode) if on else "off"
             rows.append(_row("skill", "%s|%s" % (src.get("t", ""), s.get("t", "")), s.get("q") or s.get("t", ""), cells,
                              src.get("t", "")))
@@ -187,10 +189,23 @@ def two_user_files(ctx):
     return []
 
 
+def columns(ctx, cfgs):
+    """One column per config dir: fleet_skills.config_dirs lists dirs that share a settings.json as one entry with
+    the others in `shared`; each of those becomes a column of its own, `of` naming the entry its skills are keyed by
+    and `shared` the other dirs it shares its settings with."""
+    out = []
+    for c in cfgs:
+        group = [c["name"]] + list(c.get("shared") or [])
+        for name in group:
+            d = c["dir"] if name == c["name"] else os.path.join(ctx.home, name[2:]) if name.startswith("~/") else name
+            out.append(dict(c, name=name, dir=d, of=c["name"], shared=[g for g in group if g != name]))
+    return out
+
+
 def compare(ctx, skills_env=None):
     """This computer's accounts side by side. skills_env: a fleet_skills.scan answer to reuse (one is made when
     absent). The per-account commands run at once, one thread each, so the wait is the slowest account's."""
-    cfgs = sk.config_dirs(ctx)
+    cfgs = columns(ctx, sk.config_dirs(ctx))
     env = skills_env if skills_env is not None else sk.scan(ctx)
     plugins, mcps, denied = {}, {}, {}
     lock = threading.Lock()
