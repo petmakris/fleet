@@ -14,6 +14,7 @@ list, Profiles and Skills (restored on 12 December 2026, for this computer only)
   POST /api/profiles/folder   {folder, profile}              -> fleet_profiles.set_folder_profile
   POST /api/profiles/save     {name, ...}                    -> fleet_profiles.save_profile
   POST /api/skills/op         {op: preview|apply|undo|commit|file, ...} -> fleet_skills_ctl.run
+  POST /api/accounts/save     {changes: [hide|show|remove|addback]} -> fleet_cleanup.save
   /, /login and the static files.
 No route names another computer, and no body carries a command: a write names a session or a cluster member and
 the server builds the call itself (argument lists, never a shell). The token, cookie, Host, Origin and
@@ -43,7 +44,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
          ".webp": "image/webp"}
 PAGE_POSTS = ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/folder", "/api/profiles/save",
-              "/api/skills/op")
+              "/api/skills/op", "/api/accounts/save")
 FIXTURES_ENV = "FLEET_PAGE_FIXTURES"
 START_TTL = 600  # seconds the logins' plugins and MCP servers are kept for /api/start
 START_LOCK = threading.Lock()
@@ -326,7 +327,26 @@ class Backend:
 
     def accounts(self):
         import fleet_accounts as acc
-        return acc.compare(self._skills_ctx())
+        import fleet_cleanup as cu
+        import fleet_profiles as prof
+        ctx = self._skills_ctx()
+        data = acc.compare(ctx)
+        cfg = self._profile_config()
+        profiles = prof.read_profiles(cfg) if cfg.configured else []
+        data.update(cu.extras(prof.settings(fleet_home()), profiles, ctx.home))
+        data["removed"] = cu.removed(fleet_home())
+        data["suggestions"] = cu.suggest(data)
+        return data
+
+    def accounts_save(self, body):
+        import fleet_cleanup as cu
+        cfg = self._profile_config()
+        try:
+            res = cu.save(self._skills_ctx(), cfg, fleet_home(), body)
+        except cu.CleanupError as e:
+            return e.status, {"error": str(e)}
+        Backend._start = None  # what the logins give changed; /api/start reads them again
+        return 200, res
 
     def start(self, refresh=False):
         """The joined answer of fleet_start.py. Reading every login takes seconds, so that part is kept for
@@ -416,7 +436,15 @@ class FixtureBackend(Backend):
         return self._read("skills.json")
 
     def accounts(self):
-        return self._read("accounts.json")
+        import fleet_cleanup as cu
+        data = self._read("accounts.json")
+        if "suggestions" not in data:
+            data["suggestions"] = cu.suggest(data)
+        return data
+
+    def accounts_save(self, body):
+        self._wrote({"/api/accounts/save": body})
+        return 200, {"done": [{"kind": c.get("kind")} for c in body.get("changes") or []], "errors": []}
 
     def start(self, refresh=False):
         import fleet_start
@@ -504,6 +532,8 @@ def page_post(path, body, backend):
             return backend.profiles_write(path, body)
         if path == "/api/skills/op":
             return backend.skills_op(body)
+        if path == "/api/accounts/save":
+            return backend.accounts_save(body)
         return 404, {"error": "not found"}
     except FleetError as e:
         return 400, {"error": str(e).splitlines()[0] if str(e) else "failed"}

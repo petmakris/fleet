@@ -124,7 +124,8 @@ def test_no_route_names_another_computer_or_a_service_and_the_old_ones_answer_40
     for path in ("/api/session/take", "/api/session/journal", "/api/sessions/open", "/api/ask", "/api/sessions/rename"):
         assert server.post(path, {})[0] == 404, path
     assert fleet_page.PAGE_POSTS == ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/folder",
-                                     "/api/profiles/save", "/api/skills/op")  # Profiles and Skills, restored 12 Dec 2026
+                                     "/api/profiles/save", "/api/skills/op",  # Profiles and Skills, restored 12 Dec 2026
+                                     "/api/accounts/save")  # login clean-ups, 12 Dec 2026
 
 
 def test_the_server_takes_its_port_from_ui_json_and_binds_loopback(home):

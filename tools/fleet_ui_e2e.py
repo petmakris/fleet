@@ -367,21 +367,84 @@ def main():
                 page.locator("#mode-accounts").click()
                 expect(page.locator("#ac-card")).to_be_visible()
                 assert page.locator("#sk-main").is_hidden()
+                expect(page.locator("#ac-only button[aria-pressed=true]")).to_contain_text("Needs attention")
+                expect(page.locator("#ac-mcp table")).to_be_visible()
+                assert page.locator("#ac-plugin").count() == 0, "plugins show under Needs attention"
+                heads = page.locator("#ac-mcp thead th").all_inner_texts()
+                assert any("@work" in h and "~/.claude-work" in h for h in heads), heads
+                assert any("@main" in h and "profile personal" in h for h in heads), heads
+                assert not any("~/.claude-tool" in h for h in heads), heads
+                expect(page.locator("#ac-notes")).to_contain_text("~/.claude-tool is left out")
+                page.locator("#ac-only button", has_text="Everything").click()
                 expect(page.locator("#ac-plugin table")).to_be_visible()
-                expect(page.locator("#n-differ")).to_contain_text("11 differences")
-                heads = page.locator("#ac-plugin thead th").all_inner_texts()
-                assert any("~/.claude-work" in h for h in heads) and any("~/.claude-second" in h and "settings shared with ~/.claude" in h for h in heads), heads
-                assert page.locator("tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
+                expect(page.locator("#n-differ")).to_contain_text("15 differences")
                 row = page.locator("#ac-plugin tbody tr", has_text="lint")
                 assert row.locator(".ac-tag").all_inner_texts() == ["off", "off", "on", "not installed"], row.inner_text()
-                expect(page.locator("#ac-notes")).to_contain_text("could not be read")
-                page.screenshot(path=os.path.join(SHOTS, "accounts.png"), full_page=True)
-                page.locator("#ac-only button", has_text="Everything").click()
                 assert page.locator("#ac-skill tbody tr:not(.ac-diff)").count() >= 1
                 page.locator("#ac-only button", has_text="Only differences").click()
+                assert page.locator("tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
+                expect(page.locator("#ac-notes")).to_contain_text("could not be read")
+                page.locator("#ac-only button", has_text="Needs attention").click()
+                page.screenshot(path=os.path.join(SHOTS, "accounts.png"), full_page=True)
+            check("Accounts side by side opens on what needs attention, one column per login, and leaves out a folder nobody signed in to", accounts)
+
+            def cleanups():
+                expect(page.locator("#cu-card")).to_be_visible()
+                expect(page.locator("#cu-card .cu-item[data-kind]")).to_have_count(5)
+                expect(page.locator("#cu-card .ac-rec")).to_have_count(5)
+                page.locator("[data-pick=personal]").click()
+                expect(page.locator(".cu-list label")).to_have_count(2)
+                cal = page.locator(".cu-list label", has_text="claude.ai Calendar")
+                expect(cal).to_contain_text("kept: you may sign in to it later")
+                assert not cal.locator("input").is_checked()
+                expect(page.locator("[data-stage-hide=personal]")).to_have_text("Stage 1 to hide")
+                page.locator("[data-stage-hide=personal]").click()
+                bar = page.inner_text("#ac-bar")
+                assert "1 change not saved. Nothing has changed yet." in bar, bar
+                assert "claude.ai Boards is hidden in profile personal." in bar and "deniedMcpServers" in bar and "Undo:" in bar, bar
+                assert not [w for w in writes() if "/api/accounts/save" in w], writes()
+                page.locator("#ac-revert").click()
+                expect(page.locator("#ac-bar")).to_have_count(0)
+                # a label's menu: the recommended action first, with its why
+                page.locator("tr[data-row=wiki] .ac-btn").click()
+                first = page.locator("#ac-menu .ac-mi").first
+                expect(first).to_contain_text("Remove from this login")
+                expect(first).to_contain_text("Recommended")
+                expect(first).to_contain_text("Why: It gives no tools")
+                first.click()
+                expect(page.locator("tr[data-row=wiki] .ac-staged")).to_have_text("will remove")
+                page.locator("tr[data-row=ide] .ac-btn").click()
+                expect(page.locator("#ac-menu .ac-mi").first).to_contain_text("Leave it")
+                page.keyboard.press("Escape")
+                expect(page.locator("#ac-menu")).to_have_count(0)
+                page.locator("tr[data-row=tracker] .ac-btn").first.click()
+                expect(page.locator("#ac-menu .ac-mi").first).to_contain_text("Sign in")
+                expect(page.locator("#ac-menu .ac-mi").first).to_contain_text("@work has tracker signed in")
+                page.locator("#ac-menu .ac-mi").first.click()
+                expect(page.locator("#ac-menu .ac-how")).to_contain_text("Type /mcp, pick tracker")
+                assert not [w for w in writes() if "/api/accounts/save" in w], writes()  # sign-in only shows steps
+                page.keyboard.press("Escape")
+                # undo paths: a hidden server shows again, a removed entry comes back
+                page.locator("#ac-only button", has_text="Hidden").click()
+                page.locator("tr[data-row='claude.ai Old'] .ac-btn").click()
+                page.locator("#ac-menu .ac-mi", has_text="Show again").click()
+                expect(page.locator("tr[data-row='claude.ai Old'] .ac-staged")).to_have_text("will show again")
+                page.locator("[data-addback=old-notes]").click()
+                page.locator("[data-stage-remove=wiki]").is_disabled()
+                bar = page.inner_text("#ac-bar")
+                assert "3 changes not saved" in bar and "shows again in profile personal" in bar and "old-notes comes back" in bar, bar
+                page.screenshot(path=os.path.join(SHOTS, "accounts-staged.png"), full_page=False)
+                page.locator("#ac-save").click()
+                time.sleep(0.5)
+                got = [w["/api/accounts/save"] for w in writes() if "/api/accounts/save" in w]
+                assert got and sorted(got[-1]["changes"], key=lambda c: c["kind"]) == [
+                    {"kind": "addback", "id": "r1old"}, {"kind": "remove", "login": "~/.claude-work", "server": "wiki"},
+                    {"kind": "show", "profile": "personal", "server": "claude.ai Old"}], got
+                expect(page.locator("#ac-bar")).to_have_count(0)
                 page.locator("#mode-tree").click()
                 expect(page.locator("#sk-main")).to_be_visible()
-            check("Accounts side by side shows one column per account and only the rows that differ", accounts)
+                expect(page.locator("#cu-card")).to_be_hidden()
+            check("Clean-ups: a pick list stages hides, a label's menu puts the recommended action first, sign-in only shows steps, Show again and Add back undo, Save sends only names", cleanups)
 
             def dark():
                 page.emulate_media(color_scheme="dark")

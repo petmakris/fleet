@@ -67,7 +67,8 @@ with one line on stderr, 2 bad arguments.
 | `fleet_profiles.py`, `ui/profiles.js` | Launch profiles: each folder's `.claude-launch`, each profile's `.args` and `.json`, saving a profile. |
 | `fleet_start.py`, `ui/start.js` | Where to start: what every start command and profile gives, joined; the Profiles tab's first screen. |
 | `fleet_skills.py`, `fleet_skills_ctl.py`, `ui/skills.js` | The skills tree and its cost per account, and the switches, edits, undo and commit the Skills view makes. |
-| `fleet_accounts.py`, `ui/accounts.js` | Accounts side by side: plugins, MCP servers and skills per account, the differences marked. |
+| `fleet_accounts.py`, `ui/accounts.js` | Accounts side by side: plugins, MCP servers and skills per login, the differences marked. |
+| `fleet_cleanup.py` | Clean-ups in that view: hide a server in a profile, remove a login's entry and add it back, the suggestions. |
 | `fleet_doctor.py` | `fleet doctor` and `fleet install`: the checks, the `fleet` command it writes, the `PATH` line. |
 
 ## Profiles and Skills
@@ -150,7 +151,10 @@ script that rewrites `settings.json` can apply it again.
 
 **Accounts side by side** (`GET /api/accounts`, `fleet_accounts.py`; the Skills tab's second view, added 12 December
 2026). One column per config folder, always: folders that share one `settings.json` are still separate logins with their own `.claude.json`, MCP servers and claude.ai connectors, so each gets its own column, marked "settings shared with" the others (12 December 2026) and one row per plugin, MCP
-server and skill, so what one account has and another lacks shows at once. It opens on "Only differences". Read-only.
+server and skill, so what one account has and another lacks shows at once. It opens on "Needs attention" when an MCP
+server says "needs sign-in" or "failed" somewhere, else on "Only differences". A config folder whose `.claude.json`
+holds no `oauthAccount` has nobody signed in (a tool's own folder named like one) and gets no column; a note names it.
+The clean-ups below are its only writes.
 
 | Rows | Words | Read from |
 |---|---|---|
@@ -163,6 +167,33 @@ few seconds. Only a server's name and status are kept, never its command, addres
 headers. A cell is `unknown` when that account's command failed, and a note says so. When `~/.claude` has both
 `~/.claude/.claude.json` and `~/.claude.json`, a note says that a session started with `CLAUDE_CONFIG_DIR=~/.claude`
 and one started without it see different user MCP servers; the view reads the first.
+
+**Clean-ups** (`fleet_cleanup.py`, `POST /api/accounts/save`; 0.8.0, 12 December 2026). A "needs sign-in" or "failed"
+label is a button. Its menu offers, the recommended one first with a one-line why:
+
+| Action | What Save does | Undo |
+|---|---|---|
+| Hide in profile *p* | adds `{"serverName": <name>}` to `deniedMcpServers` in the profile's settings file (and the `--settings` line to its `.args` when missing), commits those files in the profile's repository and pushes | the label turns "hidden"; the Hidden filter lists it; Show again drops the line |
+| Remove from this login | copies the entry into `$FLEET_HOME/removed-servers.json` (mode 600: an entry can hold a token), then `claude mcp remove <name> -s user` with `CLAUDE_CONFIG_DIR` set to the login | Removed by Fleet lists it; Add back writes the copy into the login's `.claude.json` |
+| Sign in… | nothing: it shows the steps (`/mcp` in a session of that login, or claude.ai's Connectors for a connector) | |
+| Leave it | nothing: shown first for a server whose address is on this computer, which answers only while its app runs | |
+
+Hiding uses `deniedMcpServers`, never a `permissions.deny` rule: measured with `claude -p --output-format stream-json
+--verbose` and `--settings`, the init event still listed a not-signed-in server under `"permissions": {"deny":
+["mcp__<server>"]}` (32 servers) and dropped it under `"deniedMcpServers": [{"serverName": "<display name>"}]` (30).
+Add back edits `.claude.json` itself (a fresh read, refused when the name is back; an atomic write that keeps the
+file's mode) because `claude mcp add-json <name> -` refuses stdin inside a Claude Code session, and an entry on the
+command line would show its token to `ps`.
+
+The suggestions card above the table is derived on every read: for each profile whose preferred start command
+(`prefer` in profiles.json) uses a login, the servers that need a sign-in there, as a tick list to stage (names in
+`cleanup.keep` start unticked, with its `why`); server entries that failed in every login that lists them; and entries
+that need a sign-in while another login has a server of the same name (prefix, case and punctuation aside) signed in.
+Every change waits in the bar with what it writes and how to undo it; nothing is written before Save. Each change in a
+Save stands alone, so a refused one is reported and the rest still happen. The page sends only names: a profile, a
+login, a server, or a removed entry's id.
+
+    "cleanup": {"keep": {"office": {"names": ["claude.ai Calendar"], "why": "work may need it"}}}
 
 ## Clusters
 

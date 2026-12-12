@@ -801,12 +801,21 @@ def save_profile(cfg, cache, body):
         write_atomic(json_path, json.dumps(nxt, indent=2, ensure_ascii=False) + "\n")
 
     paths = [os.path.relpath(args_path, repo), os.path.relpath(json_path, repo)]
+    if not _git(repo, "status", "--porcelain", "--", *paths):
+        return {"committed": False, "commit": None, "message": None, "pushed": False, "pushError": None,
+                "hasRemote": _has_remote(repo)}
+    message = commit_message(name, before, {"pluginDirs": plugin_dirs, "denied": denied, "disabledPlugins": disabled,
+                                            "enabledPlugins": turned_on}, tools)
+    return commit_files(repo, paths, message)
+
+
+def commit_files(repo, paths, message):
+    """Commit only `paths` (relative to repo) with message, and push when the repo has a remote. -> the result the
+    page shows: committed, commit, message, pushed, pushError, hasRemote."""
     remote = _has_remote(repo)
     if not _git(repo, "status", "--porcelain", "--", *paths):
         return {"committed": False, "commit": None, "message": None, "pushed": False, "pushError": None,
                 "hasRemote": remote}
-    message = commit_message(name, before, {"pluginDirs": plugin_dirs, "denied": denied, "disabledPlugins": disabled,
-                                            "enabledPlugins": turned_on}, tools)
     # Naming the paths commits only them, so another session's staged or unstaged work never rides along; `add`
     # runs on untracked paths only, so a refused commit leaves the index as it was.
     untracked = []

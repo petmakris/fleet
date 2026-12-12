@@ -16,13 +16,19 @@ each gets its own column, marked with the dirs it shares its settings with (`sha
   skill   every skill fleet_skills finds, with how it loads for each account (every session, name only, typed only,
           off), off when its plugin is off for that account.
 
-A row `differs` when its accounts do not all say the same word. The page shows only those by default.
+A row `differs` when its accounts do not all say the same word.
+
+A config dir whose `.claude.json` holds no `oauthAccount` has nobody signed in (a tool's own folder that happens to be
+named like one, such as a quota monitor's): it gets no column, and a note names it. `entries` lists, per login, the
+servers that are entries of the login's own `.claude.json` (user scope): only their names and whether the address is on
+this computer (`local`), never the address itself. Those are the ones a clean-up may remove from a login.
 """
 import json
 import os
 import re
 import subprocess
 import threading
+from urllib.parse import urlsplit
 
 import fleet_skills as sk
 
@@ -189,6 +195,41 @@ def two_user_files(ctx):
     return []
 
 
+def _user_config(cfg_dir):
+    try:
+        with open(os.path.join(cfg_dir, ".claude.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def signed_in(cfg_dir):
+    """False only when the dir's `.claude.json` can be read and holds no `oauthAccount`: nobody ever signed in there.
+    A dir with no such file yet still counts as a login."""
+    data = _user_config(cfg_dir)
+    return data is None or isinstance(data.get("oauthAccount"), dict)
+
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def entries_of(cfg_dir):
+    """{server name: {"local": bool}} for the servers in the login's own `.claude.json`. local: an http(s) address on
+    this computer, a server that answers only while its app runs. Nothing else of the entry is kept."""
+    data = _user_config(cfg_dir) or {}
+    servers = data.get("mcpServers") if isinstance(data.get("mcpServers"), dict) else {}
+    out = {}
+    for name, conf in servers.items():
+        url = conf.get("url") if isinstance(conf, dict) and isinstance(conf.get("url"), str) else ""
+        try:
+            host = urlsplit(url).hostname or ""
+        except ValueError:
+            host = ""
+        out[name] = {"local": host in LOCAL_HOSTS}
+    return out
+
+
 def columns(ctx, cfgs):
     """One column per config dir: fleet_skills.config_dirs lists dirs that share a settings.json as one entry with
     the others in `shared`; each of those becomes a column of its own, `of` naming the entry its skills are keyed by
@@ -205,7 +246,9 @@ def columns(ctx, cfgs):
 def compare(ctx, skills_env=None):
     """This computer's accounts side by side. skills_env: a fleet_skills.scan answer to reuse (one is made when
     absent). The per-account commands run at once, one thread each, so the wait is the slowest account's."""
-    cfgs = columns(ctx, sk.config_dirs(ctx))
+    every = columns(ctx, sk.config_dirs(ctx))
+    cfgs = [c for c in every if signed_in(c["dir"])]
+    left_out = [c["name"] for c in every if c not in cfgs]
     env = skills_env if skills_env is not None else sk.scan(ctx)
     plugins, mcps, denied = {}, {}, {}
     lock = threading.Lock()
@@ -224,5 +267,10 @@ def compare(ctx, skills_env=None):
         denied[c["name"]] = denied_of(c["settings"])
     out = build(cfgs, plugins, mcps, denied, env.get("sources") or [])
     out["notes"] += two_user_files(ctx)
+    for n in left_out:
+        out["notes"].append("%s is left out: nobody is signed in there, so it is not a login." % n)
+    out["notLogins"] = left_out
+    out["entries"] = {c["name"]: entries_of(c["dir"]) for c in cfgs}
+    out["dirs"] = {c["name"]: c["dir"] for c in cfgs}
     out["home"] = ctx.home
     return out
