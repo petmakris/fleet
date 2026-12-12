@@ -24,7 +24,7 @@ gets; a job takes nothing from a start command's `adds`. Two more optional keys:
 `prefer` names the start command to recommend for a profile's folders (work belongs on the work login), and
 `hints` gives one plain line for a plugin, server or connector by its name, shown beside it.
 
-A folder without a profile gets a suggestion (`suggest`) when the listed folders below it mostly use one profile,
+A folder without a profile gets a suggestion (`suggest`) when the listed folders below it that have a profile all use one,
 when the folders beside it whose name starts with the same word do, or when its name holds a profile's name.
 
 One tool, one row: a plugin, a local MCP server and a claude.ai connector of the same name are forms of one tool
@@ -174,14 +174,13 @@ def suggestions(folders, profile_names):
         beside = [g for g in with_profile if os.path.dirname(g["path"]) == os.path.dirname(f["path"])
                   and words and _words(os.path.basename(g["path"]))[:1] == words[:1]]
         pick = None
-        for votes, why in ((below, "most folders below it use it"),
+        # Only when they all agree: a folder above folders of two profiles (the home folder) belongs to neither.
+        for votes, why in ((below, "every folder below it with a profile uses it"),
                            ([g["source"]["profile"] for g in beside],
                             "%s beside it uses it" % (beside[0]["display"] if beside else ""))):
-            if votes:
-                top = max(sorted(set(votes)), key=votes.count)
-                if votes.count(top) * 2 > len(votes):
-                    pick = {"profile": top, "why": why}
-                    break
+            if votes and len(set(votes)) == 1:
+                pick = {"profile": votes[0], "why": why}
+                break
         if not pick:
             named = [n for n in profile_names if n in words]
             if len(named) == 1:

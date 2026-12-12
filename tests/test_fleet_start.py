@@ -182,13 +182,13 @@ def folder(display, profile=None, kind=None):
 
 
 def test_a_folder_without_a_profile_is_suggested_one_from_below_beside_or_its_name():
-    folders = [folder("~/p/shop"), folder("~/p/shop/api", "office"), folder("~/p/shop/web", "office"), folder("~/p/shop/old", "home"),
+    folders = [folder("~/p/shop"), folder("~/p/shop/api", "office"), folder("~/p/shop/web", "office"),
                folder("~/p/kit-docs"), folder("~/p/kit", "office"),
                folder("~/p/my-home"), folder("~/p/job-notes"), folder("~/p/plain"), folder("~/p/tie"),
                folder("~/p/tie/x", "home"), folder("~/p/tie/y", "office"), folder("~/p/.cache/home"), folder("~/p/custom", kind="custom")]
     got = st.suggestions(folders, ["home", "office"])
     assert {k[len(HOME):]: v for k, v in got.items()} == {
-        "/p/shop": {"profile": "office", "why": "most folders below it use it"},
+        "/p/shop": {"profile": "office", "why": "every folder below it with a profile uses it"},
         "/p/kit-docs": {"profile": "office", "why": "~/p/kit beside it uses it"},
         "/p/my-home": {"profile": "home", "why": "its name holds the profile's name"}}
     a = st.build(CONF, dict(PDATA, folders=folders), ACCOUNTS, SOURCES)

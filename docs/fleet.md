@@ -112,7 +112,7 @@ Two optional keys more: `"prefer": {"office": "@work"}` names the start command 
 (the answer and every fix text put it first, and each start line says why it was chosen), and
 `"hints": {"browser-a": "a browser with nothing signed in"}` gives one plain line for a plugin, server or connector by
 its name, shown in its chip. A fix text names only a start that was checked to give the tool. A folder without a
-profile is suggested one when the listed folders below it mostly use one, when a folder beside it whose name starts
+profile is suggested one when the listed folders below it that have a profile all use one, when a folder beside it whose name starts
 with the same word does, or when its name holds a profile's name; the suggestion is a staged move like any other. A
 folder with six or more folders inside that hold nothing further starts closed, as one row. The switches of a profile
 also list a plugin the login has installed but switched off once any profile names it: such a plugin is on only
