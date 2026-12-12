@@ -1,10 +1,11 @@
 """End-to-end browser check of the fleet page, in Playwright's headless Chromium, against fixture JSON.
 
 The server is this checkout's fleet_page.py with FLEET_PAGE_FIXTURES pointing at a scratch copy of
-ui/fixtures (sessions.json, clusters.json, profiles.json, skills.json and accounts.json, the shapes `fleet sessions --json` and `fleet cluster show
+ui/fixtures (sessions.json, clusters.json, profiles.json, start.json, skills.json and accounts.json, the shapes `fleet sessions --json` and `fleet cluster show
 --json` give), so nothing touches a real session or ~/.claude. A write is recorded in the folder's writes.json
 instead of acting. It drives the Clusters view, Open, the ask box's "sent, waiting" state, the Sessions view and
-its State filter, the Profiles view (set a folder's profile, save a switch), the Skills view (sources, account picker,
+its State filter, the Profiles view (tick two tools for a start line, check a folder, stage a move and revert it, the
+switches editor behind a profile's card), the Skills view (sources, account picker,
 reading pane, a staged plugin switch, accounts side by side), light also when the system is dark, and 390 px, printing each PASS or FAIL and the computed styles it measured. The
 exit code is the number of failures.
 
@@ -186,13 +187,92 @@ def main():
                 assert {"stop": "1f3a9c02"} in writes(), writes()
             check("Stop asks twice and posts only the id", stop_needs_confirm)
 
-            def profiles():
+            def start_line():
                 page.locator("#tab-profiles").click()
                 expect(page.locator("#view-profiles")).to_be_visible()
+                expect(page.locator("#st-need")).to_be_visible()
+                assert page.locator(".st-tick[aria-pressed=true]").count() == 0, "a tool is ticked on load"
+                expect(page.locator("#st-need .st-wait")).to_contain_text("Tick one tool or more")
+                page.locator(".st-tick", has_text="Mail").click()
+                page.locator(".st-tick", has_text="browser").click()
+                expect(page.locator("#st-need .st-ans")).to_have_text("Start like this for browser and Mail.")
+                # profile personal turns Mail off, so the line names the folder without a profile and the main login
+                expect(page.locator("#st-need [data-line]")).to_have_text("cd ~/projects/shop && @main")
+                rows = page.locator("#st-need .st-rows").first.inner_text()
+                assert "Yes, through the local server browser." in rows and "Yes, through claude.ai." in rows, rows
+                top = box(page, "#st-need")
+                assert top["y"] < 300, top  # the first card under the rule, above the fold
+                page.screenshot(path=os.path.join(SHOTS, "profiles.png"), full_page=True)
+            check("Profiles: ticking two tools gives one start line, and nothing is ticked on load", start_line)
+
+            def check_folder():
+                expect(page.locator("#st-check .st-wait")).to_contain_text("Pick a folder and a start command")
+                page.locator("#st-check .st-menu-btn").click()
+                first = page.locator("#st-check .st-item").first.inner_text()
+                assert "my-env" in first and "14 sessions" in first, first  # the most used folder leads the one list
+                page.keyboard.type("shop")
+                expect(page.locator("#st-check .st-item").first).to_contain_text("~/projects/shop")
+                page.keyboard.press("Enter")
+                expect(page.locator("#st-check .st-wait")).to_contain_text("Pick a start command")
+                page.locator("#st-check .st-cmds button", has_text="@second").click()
+                eq = page.inner_text("#st-check .st-eq")
+                assert "nothing to turn off here" in eq and "This session gets" in eq, eq
+                expect(page.locator("#st-check [data-line]")).to_have_text("cd ~/projects/shop && @second")
+                groups = page.locator("#st-check .st-grp").all_inner_texts()
+                assert any("Not signed in on @second" in g for g in groups) and any("@second does not have it" in g for g in groups), groups
+                mail = page.locator("#st-check .st-row", has_text="Mail").inner_text()
+                assert "it is not signed in" in mail and "Use @main or @work here." in mail and "@second" not in mail, mail
+                assert "open claude.ai" in mail and "start a session with this command and type /mcp" in page.inner_text("#st-check"), mail
+                page.locator("#st-check [data-help=file]").click()
+                expect(page.locator(".st-tip")).to_contain_text(".claude-launch")
+                page.keyboard.press("Escape")
+                expect(page.locator(".st-tip")).to_have_count(0)
+                page.locator("#st-check .seg button", has_text="A background job").click()
+                expect(page.locator("#st-check .st-ans2")).to_contain_text("A background job on the login of @main gets profile job")
+                expect(page.locator("#st-check .st-cmds button")).to_have_count(2)  # only the logins jobs run on
+                page.locator("#st-check .seg button", has_text="You, in a folder").click()
+            check("Profiles: a folder and a start command give the sum and every missing tool by reason; a job shows at once", check_folder)
+
+            def stage_a_move():
+                expect(page.locator(".st-pc")).to_have_count(2)
+                tree = page.inner_text(".st-pc[data-profile=personal]")
+                for want in ("my-env", "blog", "14 sessions", "sessions started here", "Move to"):
+                    assert want in tree, (want, tree)
+                page.locator("#st-noprof .act").click()
+                page.locator(".st-mv .st-menu-btn[title='Move ~/projects/shop to another profile']").click()
+                expect(page.locator(".st-item[aria-selected=true]")).to_contain_text("no profile")
+                page.locator(".st-item", has_text="profile personal").click()
+                bar = page.inner_text("#st-bar")
+                assert "1 move not saved. Nothing has changed yet." in bar, bar
+                assert "~/projects/shop will get profile personal, and so will 1 folder below it." in bar, bar
+                assert "With @main it will lose Mail." in bar, bar
+                assert "st-new" in page.locator("#st-bar").get_attribute("class")
+                expect(page.locator(".st-pc[data-profile=personal] .st-after")).to_have_count(2)  # shop and shop/api
+                expect(page.locator(".st-pc[data-profile=personal] .count")).to_have_text("2 folders")  # as saved
+                assert not [w for w in writes() if "/api/profiles/folder" in w], writes()  # staged, not written
+                gap = page.evaluate("getComputedStyle(document.getElementById('st-main')).paddingBottom")
+                assert int(float(gap[:-2])) >= 150, gap  # room under the page for the fixed bar
+                page.locator("#st-revert").click()
+                expect(page.locator("#st-bar")).to_have_count(0)
+                expect(page.locator(".st-after")).to_have_count(0)
+                page.locator(".st-mv .st-menu-btn[title='Move ~/projects/shop to another profile']").click()
+                page.locator(".st-item", has_text="profile personal").click()
+                page.locator("#st-save").click()
+                time.sleep(0.4)
+                got = [w for w in writes() if "/api/profiles/folder" in w]
+                assert got and got[-1]["/api/profiles/folder"] == {"folder": "/home/me/projects/shop", "profile": "personal"}, writes()
+                expect(page.locator("#st-bar")).to_have_count(0)
+            check("Profiles: a move is staged with its gains and losses, Revert drops it, Save writes it through its own route", stage_a_move)
+
+            def profiles():
+                page.locator("[data-edit=personal]").click()
+                expect(page.locator("#p-old")).to_be_visible()
                 expect(page.locator("#p-tree .t-row:not(.t-all)").first).to_be_visible()
                 tree = page.inner_text("#p-tree")
                 for want in ("All folders", "my-env", "blog", "shop", "personal"):
                     assert want in tree, (want, tree)
+                expect(page.locator("#p-main .editor .card-head")).to_contain_text("Switches of")
+                page.locator("#p-tree .t-all").click()
                 expect(page.locator("#p-main .pl-row")).to_have_count(2)  # every profile: job and personal
                 page.locator("#p-tree .t-row", has_text="shop").first.click()
                 expect(page.locator("#p-main .src-line")).to_contain_text("No profile applies here")
@@ -203,8 +283,7 @@ def main():
                 got = [w for w in writes() if "/api/profiles/folder" in w]
                 assert got and got[-1]["/api/profiles/folder"]["profile"] == "personal", writes()
                 assert got[-1]["/api/profiles/folder"]["folder"].endswith("/projects/shop"), got
-                page.screenshot(path=os.path.join(SHOTS, "profiles.png"), full_page=True)
-            check("Profiles lists folders and profiles and sets a folder's profile through its own route", profiles)
+            check("the switches editor opens from a profile's card and still sets a folder's profile", profiles)
 
             def profile_switches():
                 page.locator("#p-tree .t-all").click()
@@ -219,6 +298,12 @@ def main():
                 assert saved and saved[-1]["/api/profiles/save"]["name"] == "job", writes()
                 assert "notes@market" not in saved[-1]["/api/profiles/save"]["disabledPlugins"], saved
             check("a profile's switch is saved through /api/profiles/save with the name and the lists only", profile_switches)
+
+            def back_to_overview():
+                page.locator("#p-back").click()
+                expect(page.locator("#st-need")).to_be_visible()
+                expect(page.locator("#p-old")).to_be_hidden()
+            check("Back to the overview leaves the switches editor", back_to_overview)
 
             def skills():
                 page.locator("#tab-skills").click()

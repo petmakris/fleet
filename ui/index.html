@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/skills.css">
 <link rel="stylesheet" href="/accounts.css">
 <link rel="stylesheet" href="/profiles.css">
+<link rel="stylesheet" href="/start.css">
 </head>
 <body class="bd bd-mist bd-soft">
 <header class="top">
@@ -40,9 +41,13 @@
   </section>
   <section class="view" id="view-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>
     <div id="p-msg" role="status" class="h-msg toast"></div>
-    <div class="p-layout">
-      <aside class="p-side" aria-label="Folders"><div class="p-side-head"><span id="p-where">Folders on this computer</span> <span class="count" id="n-profiles"></span></div><div id="p-tree"></div></aside>
-      <div id="p-main" class="p-main"></div>
+    <div id="st-main" class="st-page"></div>
+    <div id="p-old" hidden>
+      <div class="p-back"><button type="button" class="act" id="p-back">Back to the overview</button></div>
+      <div class="p-layout">
+        <aside class="p-side" aria-label="Folders"><div class="p-side-head"><span id="p-where">Folders on this computer</span> <span class="count" id="n-profiles"></span></div><div id="p-tree"></div></aside>
+        <div id="p-main" class="p-main"></div>
+      </div>
     </div>
   </section>
   <section class="view" id="view-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
@@ -86,6 +91,7 @@
 <script src="/app.js"></script>
 <script src="/kit.js"></script>
 <script src="/profiles.js"></script>
+<script src="/start.js"></script>
 <script src="/skills.js"></script>
 <script src="/accounts.js"></script>
 </body>

@@ -88,8 +88,9 @@ fleet profile ls | show | set        which launch profile each folder's new sess
 fleet doctor | install               check, and fix, this computer's setup
 ```
 
-The page also has a **Profiles** view (which launch profile each folder uses, and what each profile switches on or
-off) and a **Skills** view (every skill this computer's accounts can reach, what each costs every session, and
+The page also has a **Profiles** view (where to start: tick the tools you need and get the folder and the start
+command, see what a folder gives with each start command, and move folders between launch profiles) and a
+**Skills** view (every skill this computer's accounts can reach, what each costs every session, and
 switches per account, with an **Accounts side by side** view that marks the plugins, MCP servers and skills one
 account has and another lacks). The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
 

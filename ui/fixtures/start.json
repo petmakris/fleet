@@ -1,0 +1,6 @@
+{"default_dirs": ["~/projects/my-env/claude"],
+ "commands": [
+  {"name": "@main", "dir": "~/.claude", "about": "The main login.", "adds": []},
+  {"name": "@second", "dir": "~/.claude-second", "about": "A second login, for when the main one is out of quota.", "adds": []},
+  {"name": "@work", "dir": "~/.claude-work", "about": "The work login.", "adds": ["~/projects/kit"]}],
+ "jobs": ["@main", "@second"], "job_profile": "job"}

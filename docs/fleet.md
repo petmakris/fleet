@@ -65,6 +65,7 @@ with one line on stderr, 2 bad arguments.
 | `fleet_hook.py`, `hooks/watch.sh` | The Stop and SessionEnd hook. |
 | `fleet_page.py`, `ui/` | The local page: Clusters, Sessions, Profiles and Skills views; `fleet profile`. |
 | `fleet_profiles.py`, `ui/profiles.js` | Launch profiles: each folder's `.claude-launch`, each profile's `.args` and `.json`, saving a profile. |
+| `fleet_start.py`, `ui/start.js` | Where to start: what every start command and profile gives, joined; the Profiles tab's first screen. |
 | `fleet_skills.py`, `fleet_skills_ctl.py`, `ui/skills.js` | The skills tree and its cost per account, and the switches, edits, undo and commit the Skills view makes. |
 | `fleet_accounts.py`, `ui/accounts.js` | Accounts side by side: plugins, MCP servers and skills per account, the differences marked. |
 | `fleet_doctor.py` | `fleet doctor` and `fleet install`: the checks, the `fleet` command it writes, the `PATH` line. |
@@ -76,7 +77,44 @@ December 2026 the owner had them back: they are how one sees which profile each 
 account lacks. They came back for this computer only. Nothing in them asks another computer, and the question about a
 row (a headless model call) stayed out.
 
-**Profiles** (`GET /api/profiles`, `POST /api/profiles/folder`, `POST /api/profiles/save`). The folders come from the
+**Profiles** (`GET /api/start`, `GET /api/profiles`, `POST /api/profiles/folder`, `POST /api/profiles/save`). Since
+12 December 2026 (0.7.0) the tab opens on one screen that answers where to start, because the owner kept landing in
+a session with the wrong tools and the old screen, a list of folders per profile, did not say why. The rule it
+shows: the start command picks the login and may add plugin folders; the folder picks the profile, which adds some
+tools and turns others off. The server works that rule out once (`fleet_start.build`, served at `/api/start`) for
+every start command and every profile, and the page only shows the answer. From top to bottom:
+
+1. the rule, in one line made from the configured commands;
+2. **What do you need?** Tick tools and get one line to paste (`cd <folder> && <command>`), with the other starts
+   that work, or the closest start and why each missing tool is missing. Nothing is ticked when the page opens;
+3. **Check a folder.** One folder list (most used first, a filter that puts the exact name first) and a start
+   command, or a background job and its login, give the sum (the login has, the command adds, the profile adds, the
+   profile turns off) and every missing tool, grouped by reason, each with its fix;
+4. **Your profiles.** One card per profile with what it adds and turns off and its whole folder tree. Each folder
+   row has one "Move to" menu; "Add a folder" takes a listed folder or a typed path. A move is staged: the bar at
+   the bottom says what the folder will gain and lose with the first command, and nothing is written before Save
+   (one `POST /api/profiles/folder` per folder). "Edit this profile's switches" opens the switches editor
+   described below;
+5. the start commands with one sentence each, then the folders without a profile, then the tools that no start
+   command and profile can turn on.
+
+One tool is one row: a plugin, a local MCP server and a claude.ai connector of one name are forms of it, and a
+result says which form is on. The start commands, the logins background jobs run on, the job profile and the folders
+to look under for `.claude-launch` files (so a folder with a profile and no session yet is listed) are machine
+settings in `$FLEET_HOME/profiles.json`:
+
+```json
+{"commands": [{"name": "@work", "dir": "~/.claude-work", "about": "The work login.", "adds": ["~/projects/kit"]}],
+ "jobs": ["@work"], "job_profile": "job", "scan": ["~/projects"], "scan_depth": 2}
+```
+
+Reading every login takes seconds, so `/api/start` keeps that part for ten minutes; "Read again" (`?refresh=1`)
+reads it now. A profile's settings file is read for `permissions.deny`, `deniedMcpServers`,
+`env.ENABLE_CLAUDEAI_MCP_SERVERS` and `enabledPlugins` (false turns off, true turns on), and its `--mcp-config`
+files for the names of the servers they add, never a command, address, header or variable. The page may set the
+profile of a folder it lists or of an existing folder under the `scan` list.
+
+The folders come from the
 transcripts of every account folder (`~/.claude` and each `~/.claude-<name>`) and the live sessions. A folder's
 profile is the nearest `.claude-launch` up from it. A file that holds one `profile <name>` line, with only comments
 and `root` lines around it, is standard; any other file is shown as hand-written and is never rewritten. A profile is

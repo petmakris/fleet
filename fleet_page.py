@@ -1,12 +1,13 @@
 """fleet page: this computer's page, served on loopback (`fleet ui`; `fleet ui url` prints the sign-in link).
 
-One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js and profiles.js): Clusters, the live Sessions
+One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js, start.js and profiles.js): Clusters, the live Sessions
 list, Profiles and Skills (restored on 12 December 2026, for this computer only). Routes, exactly:
   GET  /api/sessions          the live list (`fleet sessions --json` rows)
   GET  /api/clusters          fleet_watch.show(name) for every cluster
   GET  /api/profiles          fleet_profiles.read_config: each folder's launch profile, what each profile keeps
   GET  /api/skills            fleet_skills.scan under one machine node, with the last undoable change
   GET  /api/accounts          fleet_accounts.compare: plugins, MCP servers and skills of every account side by side
+  GET  /api/start             fleet_start.build: what every start command and profile gives, joined (?refresh=1)
   POST /api/open              {id} or {cluster, member}      -> fleet_tab.open(target)
   POST /api/clusters/brief    {cluster, text}                -> one line to the manager (`fleet cluster brief`)
   POST /api/stop              {id}                           -> `fleet stop <id>`
@@ -19,14 +20,15 @@ the server builds the call itself (argument lists, never a shell). The token, co
 Sec-Fetch-Site guards are the ones the page always had. The page reads on open, on focus and after an action.
 
 Data comes from core's modules: fleet (sessions_rows, stop_target), fleet_cluster (names, brief), fleet_watch (show), fleet_tab (open). With
-FLEET_PAGE_FIXTURES=<folder> (tests and tools/fleet_ui_e2e.py) it reads sessions.json, clusters.json, profiles.json
-and skills.json there and
+FLEET_PAGE_FIXTURES=<folder> (tests and tools/fleet_ui_e2e.py) it reads sessions.json, clusters.json, profiles.json,
+start.json (the start commands a machine keeps in profiles.json), accounts.json and skills.json there and
 records each write in writes.json instead of acting. Stdlib only.
 """
 import hmac
 import json
 import os
 import secrets
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -43,6 +45,8 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
 PAGE_POSTS = ("/api/open", "/api/clusters/brief", "/api/stop", "/api/profiles/folder", "/api/profiles/save",
               "/api/skills/op")
 FIXTURES_ENV = "FLEET_PAGE_FIXTURES"
+START_TTL = 600  # seconds the logins' plugins and MCP servers are kept for /api/start
+START_LOCK = threading.Lock()
 NAME_MAX, TEXT_MAX = 80, 2000
 
 
@@ -324,6 +328,23 @@ class Backend:
         import fleet_accounts as acc
         return acc.compare(self._skills_ctx())
 
+    def start(self, refresh=False):
+        """The joined answer of fleet_start.py. Reading every login takes seconds, so that part is kept for
+        START_TTL seconds; ?refresh=1 reads it again. The folders and profiles are read every time."""
+        import fleet_accounts as acc
+        import fleet_profiles as prof
+        import fleet_skills as sk
+        import fleet_start
+        with START_LOCK:
+            kept = getattr(Backend, "_start", None)
+            if refresh or kept is None or time.time() - kept[0] > START_TTL:
+                env = sk.scan(self._skills_ctx())
+                kept = Backend._start = (time.time(), acc.compare(self._skills_ctx(), env), env.get("sources") or [])
+        data = fleet_start.build(prof.settings(fleet_home()), self.profiles(refresh), kept[1], kept[2])
+        if not data["configured"]:
+            data["notConfigured"] = NOT_CONFIGURED % os.path.join(fleet_home(), "profiles.json")
+        return data
+
     def skills_op(self, op):
         """One control op for this computer. The page names the computer node it shows; any other is refused."""
         import fleet_skills_ctl as ctl
@@ -397,6 +418,12 @@ class FixtureBackend(Backend):
     def accounts(self):
         return self._read("accounts.json")
 
+    def start(self, refresh=False):
+        import fleet_start
+        machines = self._read("skills.json").get("machines") or [{}]
+        return fleet_start.build(self._read("start.json"), self._read("profiles.json"), self._read("accounts.json"),
+                                 machines[0].get("c") or [])
+
     def skills_op(self, op):
         self._wrote({"skills_op": op})
         if op.get("op") == "preview":
@@ -420,7 +447,7 @@ def profile_cmd(cmd, folder=None, name=None, as_json=False):
     where = lambda s: {"here": "set here", "inherited": "from %s" % s["from"], "none": "",  # noqa: E731
                        "custom": "hand-written"}[s["kind"]]
     if cmd == "ls":
-        folders = prof.scan_folders(b._usage())
+        folders = prof.scan_folders(b._usage(), cfg)
         if as_json:
             print(json.dumps({"folders": folders, "profiles": prof.read_profiles(cfg)}, indent=2))
             return
@@ -486,7 +513,7 @@ def make_handler(backend, token):
     writes = PAGE_POSTS
     api = {"/api/sessions": backend.sessions, "/api/clusters": backend.clusters,  # loopback only, like the writes
            "/api/profiles": backend.profiles, "/api/skills": backend.skills,
-           "/api/accounts": backend.accounts}
+           "/api/accounts": backend.accounts, "/api/start": backend.start}
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fleet-page"
@@ -584,7 +611,7 @@ def make_handler(backend, token):
             if path in api:
                 try:
                     refresh = "refresh" in parse_qs(urlparse(self.path).query)
-                    data = backend.profiles(refresh) if path == "/api/profiles" else api[path]()
+                    data = api[path](refresh) if path in ("/api/profiles", "/api/start") else api[path]()
                 except FleetError as e:
                     return self.send_json(502, {"error": str(e).splitlines()[0] if str(e) else "failed"})
                 except Exception as e:  # a broken read is shown, never fatal

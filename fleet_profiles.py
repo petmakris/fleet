@@ -6,15 +6,22 @@ This reads and writes the files of a launcher that gives each folder a profile (
 - a folder's `.claude-launch` holds `profile <name>`; the nearest one walking up from a session's folder decides;
 - `<root>/claude/profiles/<name>.args` names the plugin dirs (`--plugin-dir`), one `--settings` file and any
   `--mcp-config` files; the first root that has `<name>.args` keeps the profile;
-- the settings file `<name>.json` switches MCP servers off (`permissions.deny`) and marketplace plugins off
-  (`enabledPlugins` set to false).
+- the settings file `<name>.json` switches MCP servers off (`permissions.deny`, `deniedMcpServers`, and every
+  claude.ai connector at once with `env.ENABLE_CLAUDEAI_MCP_SERVERS` set to false) and marketplace plugins off or on
+  (`enabledPlugins` set to false or true);
+- a `--mcp-config` file adds MCP servers; only their names are read, never a command, address, header or variable.
 
 Where the roots are, which plugin dirs the launcher always offers, which ones cannot be switched off and which are
 never shown live in `$FLEET_HOME/profiles.json`, never in this repository:
 
     {"roots": ["~/projects/env"], "roots_file": "~/.env-profiles",
      "default_dirs": ["~/projects/env/claude"], "locked": {"~/projects/env/claude": "your skills"},
-     "hidden": ["~/projects/some-dir"], "audit": {"command": ["python3", "/path/audit.py", "--json"], "hint": "..."}}
+     "hidden": ["~/projects/some-dir"], "audit": {"command": ["python3", "/path/audit.py", "--json"], "hint": "..."},
+     "scan": ["~/projects"], "scan_depth": 2}
+
+`scan` names folders to look under for `.claude-launch` files, `scan_depth` levels deep (default 2), so a folder
+that has a profile and no session yet is listed too. Hidden folders and links are not entered. The same file holds
+the start commands the joined answer of fleet_start.py reads.
 
 `roots_file` lists more roots, one per line; only lines naming a folder (holding a `/`) count. A save rewrites
 the profile's two files and commits only them in the root's repository, then pushes when it has a remote.
@@ -30,6 +37,7 @@ PROFILE_NAME = re.compile(r"^[a-z0-9-]+$")
 LAUNCH_FILE = ".claude-launch"
 TEMP_PREFIXES = ("/private/", "/tmp", "/var/folders")
 TOOLS_TTL = 600  # seconds the MCP list and the audit count are kept
+SCAN_DEPTH, SCAN_DEPTH_MAX, SCAN_FOLDERS_MAX = 2, 4, 5000  # how deep and how many folders a scan looks at
 
 
 class ProfileError(Exception):
@@ -83,6 +91,9 @@ class Config:
         audit = conf.get("audit") if isinstance(conf.get("audit"), dict) else {}
         self.audit_command = _strings(audit.get("command"))
         self.audit_hint = audit.get("hint") if isinstance(audit.get("hint"), str) else ""
+        self.scan = _strings(conf.get("scan"))
+        depth = conf.get("scan_depth")
+        self.scan_depth = depth if isinstance(depth, int) and 0 < depth <= SCAN_DEPTH_MAX else SCAN_DEPTH
 
     @property
     def configured(self):
@@ -366,9 +377,42 @@ def merge_usage(*sources):
     return [(k, n, last) for k, (n, last) in merged.items()]
 
 
-def scan_folders(usage):
+def launch_folders(cfg):
+    """Folders under the configured scan list that hold a .claude-launch, at most scan_depth levels down. Hidden
+    folders and links are not entered, and the walk stops after SCAN_FOLDERS_MAX folders."""
+    found, seen = [], 0
+    for top in cfg.scan if cfg else []:
+        todo = [(untilde(top).rstrip("/") or "/", 0)]
+        while todo and seen < SCAN_FOLDERS_MAX:
+            d, depth = todo.pop()
+            seen += 1
+            if _launch_file_in(d) is not None and d not in found:
+                found.append(d)
+            if depth >= cfg.scan_depth:
+                continue
+            try:
+                with os.scandir(d) as it:
+                    kids = [e.path for e in it if not e.name.startswith(".") and e.is_dir(follow_symlinks=False)]
+            except OSError:
+                continue
+            todo += [(k, depth + 1) for k in sorted(kids, reverse=True)]
+    return found
+
+
+def under_scan(cfg, folder):
+    """True when folder is one of the scan folders or lies below one."""
+    f = os.path.realpath(folder)
+    for top in cfg.scan:
+        t = os.path.realpath(untilde(top))
+        if f == t or f.startswith(t.rstrip("/") + "/"):
+            return True
+    return False
+
+
+def scan_folders(usage, cfg=None):
     """The folders sessions ran in: usage is [(cwd, sessions, last_seen)]. Each still exists and
-    is not a temp folder; any ancestor holding a .claude-launch is listed too. Busiest first."""
+    is not a temp folder; any ancestor holding a .claude-launch is listed too, and so is every folder under the
+    configured scan list that holds one. Busiest first."""
     h = home()
     used = {}
     for cwd, n, last in usage:
@@ -387,6 +431,8 @@ def scan_folders(usage):
             if d not in rows and _launch_file_in(d) is not None:
                 rows[d] = (0, 0)
             d = os.path.dirname(d)
+    for p in launch_folders(cfg):
+        rows.setdefault(p, (0, 0))
     out = [{"path": p, "display": tilde(p), "sessions": n, "lastUsed": last or None, "source": resolve_source(p)}
            for p, (n, last) in rows.items()]
     out.sort(key=lambda f: (-f["sessions"], f["path"]))
@@ -435,10 +481,31 @@ def read_profiles(cfg):
         perms = js.get("permissions") if isinstance(js.get("permissions"), dict) else {}
         deny = perms.get("deny")
         enabled = js.get("enabledPlugins") if isinstance(js.get("enabledPlugins"), dict) else {}
+        env = js.get("env") if isinstance(js.get("env"), dict) else {}
+        servers = js.get("deniedMcpServers") if isinstance(js.get("deniedMcpServers"), list) else []
         out.append({"name": name, "repo": tilde(homes[name]), "pluginDirs": args["plugin_dirs"],
                     "denied": [d for d in deny if isinstance(d, str)] if isinstance(deny, list) else [],
-                    "disabledPlugins": [k for k, v in enabled.items() if v is False]})
+                    "disabledPlugins": [k for k, v in enabled.items() if v is False],
+                    "enabledPlugins": [k for k, v in enabled.items() if v is True],
+                    "deniedServers": [e["serverName"] for e in servers
+                                      if isinstance(e, dict) and isinstance(e.get("serverName"), str)],
+                    "claudeAiOff": str(env.get("ENABLE_CLAUDEAI_MCP_SERVERS", "")).strip().lower() in FALSE_WORDS,
+                    "mcpServers": mcp_config_servers(args["mcp_configs"])})
     return out
+
+
+FALSE_WORDS = ("false", "0", "no", "off")
+
+
+def mcp_config_servers(paths):
+    """The names of the servers the --mcp-config files add. Nothing else of a file is kept."""
+    names = []
+    for path in paths:
+        servers = _read_json(untilde(path)).get("mcpServers")
+        for name in servers if isinstance(servers, dict) else []:
+            if isinstance(name, str) and name and name not in names:
+                names.append(name)
+    return names
 
 
 class ToolCache:
@@ -508,7 +575,7 @@ def read_config(cfg, cache, usage, refresh=False):
         return {"configured": False, "folders": [], "profiles": [], "tools": [], "toolsError": None,
                 "auditFindings": None, "auditHint": "", "home": home()}
     mcp, err = cache.mcp_list(refresh)
-    return {"configured": True, "folders": scan_folders(usage), "profiles": read_profiles(cfg),
+    return {"configured": True, "folders": scan_folders(usage, cfg), "profiles": read_profiles(cfg),
             "tools": build_tools(cfg, mcp), "toolsError": err, "auditFindings": cache.audit_count(cfg, refresh),
             "auditHint": cfg.audit_hint, "home": home()}
 
@@ -557,14 +624,16 @@ def _profile_exists(cfg, name):
 def set_folder_profile(cfg, usage, folder, profile, any_folder=False):
     """Write the folder's standard .claude-launch, or remove it (profile None: inherit). A custom file is never
     touched; a root line survives a profile change and makes inherit a hand edit. The page may write only to a
-    folder it lists; the CLI (any_folder) to any existing folder."""
+    folder it lists or an existing folder under the configured scan list; the CLI (any_folder) to any existing
+    folder."""
     if not isinstance(folder, str) or not os.path.isabs(folder):
         raise ProfileError(400, "not an absolute folder: %s" % folder)
     if any_folder:
         if not os.path.isdir(folder):
             raise ProfileError(400, "no such folder: %s" % folder)
-    elif not any(f["path"] == folder for f in scan_folders(usage)):
-        raise ProfileError(400, "not a folder the page lists: %s" % folder)
+    elif not any(f["path"] == folder for f in scan_folders(usage, cfg)) \
+            and not (os.path.isdir(folder) and under_scan(cfg, folder)):
+        raise ProfileError(400, "not a folder the page lists, and not under a scan folder: %s" % folder)
     f = os.path.join(folder, LAUNCH_FILE)
     if os.path.lexists(f) and not os.path.isfile(f):
         raise ProfileError(409, "%s is not a regular file; fix it by hand" % f)

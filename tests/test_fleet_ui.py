@@ -105,6 +105,19 @@ def test_the_two_reads_answer_the_fixture_shapes(server):
     assert code == 200 and c["name"] == "today-abc" and c["members"][0]["role"] == "manager" and c["overlaps"]
 
 
+def test_the_joined_answer_is_served_and_its_page_files_too(server):
+    code, data = server("/api/start")
+    assert code == 200 and data["configured"] and data["hasCommands"] and data["jobProfile"] == "job"
+    assert [c["name"] for c in data["commands"]] == ["@main", "@second", "@work"]
+    assert set(data["results"]["@main"]) == {"", "job", "personal"} and "job" not in data["results"]["@work"]
+    mail = next(t for t in data["tools"] if t["label"] == "Mail")
+    assert data["results"]["@main"]["personal"][mail["id"]] == {"on": False, "forms": {"mcp:claude_ai_Mail": "off-profile"}}
+    assert data["results"]["@second"][""][mail["id"]]["forms"] == {"mcp:claude_ai_Mail": "sign-in"}
+    assert server("/api/start?refresh=1")[0] == 200
+    for name in ("/start.js", "/start.css"):
+        assert server(name, raw=True)[0] == 200, name
+
+
 def test_no_route_names_another_computer_or_a_service_and_the_old_ones_answer_404(server):
     for path in ("/api/machines", "/api/sessions/open", "/api/members", "/api/session/owner", "/api/nope"):
         assert server(path, raw=True)[0] == 404, path

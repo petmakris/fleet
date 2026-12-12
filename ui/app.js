@@ -235,14 +235,14 @@ async function load() {
 }
 
 const VIEWS = ["clusters", "sessions", "profiles", "skills"];
-// Profiles and Skills (profiles.js, skills.js) read when their tab first opens and on their own Refresh.
+// Profiles and Skills (start.js, profiles.js, skills.js) read when their tab first opens and on their own Refresh.
 function showView(name) {
   if (!VIEWS.includes(name)) name = "clusters";
   for (const v of VIEWS) {
     $("view-" + v).hidden = v !== name;
     $("tab-" + v).setAttribute("aria-selected", String(v === name));
   }
-  if (name === "profiles" && typeof loadProfiles === "function" && !P.data) loadProfiles();
+  if (name === "profiles" && typeof loadStart === "function" && !ST.data) loadStart();
   if (name === "skills" && typeof window.loadSkills === "function") window.loadSkills();
   if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
 }

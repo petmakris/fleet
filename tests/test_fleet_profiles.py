@@ -219,7 +219,8 @@ def test_profiles_resolve_in_root_order_and_say_which_repository_keeps_them(pw):
     assert profiles["work"] == {"name": "work", "repo": "~/projects/env-repo",
                                 "pluginDirs": ["~/projects/skills", "~/projects/kit"],
                                 "denied": ["mcp__github", "mcp__unmanaged", "Bash(rm:*)"],
-                                "disabledPlugins": ["beta@mk", "other@mk"]}
+                                "disabledPlugins": ["beta@mk", "other@mk"], "enabledPlugins": [],
+                                "deniedServers": [], "claudeAiOff": False, "mcpServers": []}
     assert profiles["side"]["repo"] == "~/projects/extra-repo"
 
 
@@ -474,3 +475,65 @@ def test_a_transcripts_folder_is_read_once_per_process(tmp_path):
     assert [u[0] for u in fleet_profiles.transcript_usage(str(tmp_path / "projects"))] == ["/home/me/first"]
     t.write_text('{"type":"user","cwd":"/home/me/rewritten"}\n')
     assert [u[0] for u in fleet_profiles.transcript_usage(str(tmp_path / "projects"))] == ["/home/me/first"]
+
+
+# ---------------------------------------------------------------- what a profile's files say, and the scan list
+
+def _root(tmp_path, monkeypatch):
+    home = tmp_path / "u"
+    monkeypatch.setenv("HOME", str(home))
+    d = home / "kit" / "claude" / "profiles"
+    d.mkdir(parents=True)
+    return home, d, prof.Config({"roots": ["~/kit"], "scan": ["~/work"], "scan_depth": 2})
+
+
+def test_a_profile_reads_denied_servers_the_connector_switch_plugins_turned_on_and_mcp_config_names(tmp_path, monkeypatch):
+    home, d, cfg = _root(tmp_path, monkeypatch)
+    (d / "job.args").write_text("--plugin-dir ~/kit/skills\n--settings ~/kit/claude/profiles/job.json\n"
+                                "--mcp-config ~/kit/claude/profiles/job.mcp.json\n--mcp-config ~/kit/missing.json\n")
+    (d / "job.json").write_text(json.dumps({
+        "env": {"ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
+        "enabledPlugins": {"chat@market": True, "draw@market": False, "odd@market": "yes"},
+        "deniedMcpServers": [{"serverName": "browser-b"}, {"serverUrl": "ignored"}, "broken"],
+        "permissions": {"deny": ["mcp__notes"]}}))
+    (d / "job.mcp.json").write_text(json.dumps({"mcpServers": {
+        "rules": {"type": "http", "url": "https://rules.example/mcp", "headers": {"Authorization": "secret-value"},
+                  "env": {"KEY": "secret-value"}}}}))
+    (d / "plain.args").write_text("--plugin-dir ~/kit/skills\n")
+    by = {p["name"]: p for p in prof.read_profiles(cfg)}
+    job = by["job"]
+    assert job["deniedServers"] == ["browser-b"] and job["claudeAiOff"] is True
+    assert job["enabledPlugins"] == ["chat@market"] and job["disabledPlugins"] == ["draw@market"]
+    assert job["mcpServers"] == ["rules"] and job["denied"] == ["mcp__notes"]
+    assert "secret-value" not in json.dumps(job) and "rules.example" not in json.dumps(job)
+    assert by["plain"]["claudeAiOff"] is False and by["plain"]["mcpServers"] == [] and by["plain"]["deniedServers"] == []
+
+
+def test_a_folder_with_a_launch_file_and_no_session_is_listed_from_the_scan_list(tmp_path, monkeypatch):
+    home, d, cfg = _root(tmp_path, monkeypatch)
+    (d / "home.args").write_text("--plugin-dir ~/kit/skills\n")
+    for rel in ("work/a", "work/group/b", "work/group/deep/c", "work/.hidden/x", "elsewhere/e"):
+        (home / rel).mkdir(parents=True)
+        (home / rel / ".claude-launch").write_text(prof.format_launch("home", "~/kit/claude/profiles/home.args"))
+    os.symlink(str(home / "work" / "a"), str(home / "work" / "link"))
+    got = [f["display"] for f in prof.scan_folders([], cfg)]
+    assert got == ["~/work/a", "~/work/group/b"]  # two levels down; no hidden folder, no link, nothing outside
+    assert prof.scan_folders([]) == [] and prof.launch_folders(None) == []
+    deep = prof.Config({"roots": ["~/kit"], "scan": ["~/work"], "scan_depth": 3})
+    assert "~/work/group/deep/c" in [f["display"] for f in prof.scan_folders([], deep)]
+    assert prof.Config({"scan": ["~/work"], "scan_depth": 99}).scan_depth == prof.SCAN_DEPTH
+
+
+def test_the_page_may_set_a_profile_on_any_folder_under_the_scan_list_and_nowhere_else(tmp_path, monkeypatch):
+    home, d, cfg = _root(tmp_path, monkeypatch)
+    (d / "home.args").write_text("--plugin-dir ~/kit/skills\n")
+    inside, outside = home / "work" / "new", home / "other"
+    inside.mkdir(parents=True), outside.mkdir()
+    res = prof.set_folder_profile(cfg, [], str(inside), "home")
+    assert res["source"]["kind"] == "here" and res["source"]["profile"] == "home"
+    assert prof.set_folder_profile(cfg, [], str(inside), None)["source"]["kind"] == "none"
+    for bad in (str(outside), str(home / "work" / "missing"), str(home / "work" / ".." / "other")):
+        with pytest.raises(prof.ProfileError) as e:
+            prof.set_folder_profile(cfg, [], bad, "home")
+        assert e.value.status == 400
+    assert not (outside / ".claude-launch").exists()
