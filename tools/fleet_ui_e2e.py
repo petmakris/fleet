@@ -1,10 +1,11 @@
 """End-to-end browser check of the fleet page, in Playwright's headless Chromium, against fixture JSON.
 
 The server is this checkout's fleet_page.py with FLEET_PAGE_FIXTURES pointing at a scratch copy of
-ui/fixtures (sessions.json and clusters.json, the shapes `fleet sessions --json` and `fleet cluster show
+ui/fixtures (sessions.json, clusters.json, profiles.json and skills.json, the shapes `fleet sessions --json` and `fleet cluster show
 --json` give), so nothing touches a real session or ~/.claude. A write is recorded in the folder's writes.json
 instead of acting. It drives the Clusters view, Open, the ask box's "sent, waiting" state, the Sessions view and
-its State filter, light also when the system is dark, and 390 px, printing each PASS or FAIL and the computed styles it measured. The
+its State filter, the Profiles view (set a folder's profile, save a switch), the Skills view (sources, account picker,
+reading pane, a staged plugin switch), light also when the system is dark, and 390 px, printing each PASS or FAIL and the computed styles it measured. The
 exit code is the number of failures.
 
     uv run --with playwright python tools/fleet_ui_e2e.py
@@ -185,6 +186,70 @@ def main():
                 assert {"stop": "1f3a9c02"} in writes(), writes()
             check("Stop asks twice and posts only the id", stop_needs_confirm)
 
+            def profiles():
+                page.locator("#tab-profiles").click()
+                expect(page.locator("#view-profiles")).to_be_visible()
+                expect(page.locator("#p-tree .t-row:not(.t-all)").first).to_be_visible()
+                tree = page.inner_text("#p-tree")
+                for want in ("All folders", "my-env", "blog", "shop", "personal"):
+                    assert want in tree, (want, tree)
+                expect(page.locator("#p-main .pl-row")).to_have_count(2)  # every profile: job and personal
+                page.locator("#p-tree .t-row", has_text="shop").first.click()
+                expect(page.locator("#p-main .src-line")).to_contain_text("No profile applies here")
+                page.locator("#p-main .dd-btn").first.click()
+                page.locator("#p-main .dd-menu li", has_text="personal").click()
+                page.wait_for_function("() => true")
+                time.sleep(0.3)
+                got = [w for w in writes() if "/api/profiles/folder" in w]
+                assert got and got[-1]["/api/profiles/folder"]["profile"] == "personal", writes()
+                assert got[-1]["/api/profiles/folder"]["folder"].endswith("/projects/shop"), got
+                page.screenshot(path=os.path.join(SHOTS, "profiles.png"), full_page=True)
+            check("Profiles lists folders and profiles and sets a folder's profile through its own route", profiles)
+
+            def profile_switches():
+                page.locator("#p-tree .t-all").click()
+                page.locator("#p-main .pl-row", has_text="job").locator("button").click()
+                sw = page.locator("#p-main .tl-row", has_text="notes").locator(".sw")
+                expect(sw).to_have_attribute("aria-checked", "false")
+                sw.click()
+                expect(page.locator("#p-main .savebar")).to_contain_text("1 unsaved change")
+                page.locator("#p-main .savebar .primary").click()
+                time.sleep(0.3)
+                saved = [w for w in writes() if "/api/profiles/save" in w]
+                assert saved and saved[-1]["/api/profiles/save"]["name"] == "job", writes()
+                assert "notes@market" not in saved[-1]["/api/profiles/save"]["disabledPlugins"], saved
+            check("a profile's switch is saved through /api/profiles/save with the name and the lists only", profile_switches)
+
+            def skills():
+                page.locator("#tab-skills").click()
+                expect(page.locator("#view-skills")).to_be_visible()
+                expect(page.locator("#sk-tree .sk-row.k-source").first).to_be_visible()
+                text = page.inner_text("#sk-tree")
+                assert "notes" not in text, "an installed copy shows only under All sources"
+                page.locator("#sk-mine button", has_text="All sources").click()
+                text = page.inner_text("#sk-tree")
+                for want in ("notes", "my-env", "Your skills"):
+                    assert want in text, (want, text)
+                expect(page.locator("#sk-acct .dd-btn")).to_contain_text("~/.claude")
+                assert page.locator("#sk-machine").is_hidden()
+                assert "Ask Claude" not in page.content()
+                page.locator("#sk-tree .sk-row", has_text="house-style").first.click()
+                expect(page.locator("#sk-pane")).to_contain_text("house-style")
+                page.screenshot(path=os.path.join(SHOTS, "skills.png"), full_page=True)
+            check("Skills shows this computer's sources, the account picker and a reading pane, with no Ask", skills)
+
+            def skills_preview():
+                rows = page.locator("#sk-tree .sk-row.k-source", has_text="notes")
+                tg = rows.first.locator(".tgl")
+                if tg.count() == 0:
+                    raise AssertionError("no switch on the notes row")
+                tg.first.click()
+                expect(page.locator("#sk-pend")).to_be_visible()
+                time.sleep(0.4)
+                ops = [w["skills_op"] for w in writes() if "skills_op" in w]
+                assert ops and ops[-1]["op"] == "preview" and ops[-1]["changes"][0]["kind"] == "plugin", ops
+            check("a plugin switch in Skills stages a change and asks for a preview first", skills_preview)
+
             def dark():
                 page.emulate_media(color_scheme="dark")
                 page.locator("#tab-clusters").click()
@@ -209,6 +274,11 @@ def main():
                 hs = [box(page, "#s-rows [data-open]", i)["h"] for i in range(6)]
                 assert min(hs) >= 44, hs
                 page.screenshot(path=os.path.join(SHOTS, "sessions-390.png"), full_page=True)
+                for tab in ("profiles", "skills"):
+                    page.locator("#tab-" + tab).click()
+                    time.sleep(0.3)
+                    assert page.evaluate("document.documentElement.scrollWidth") <= 390, "sideways scroll in " + tab
+                    page.screenshot(path=os.path.join(SHOTS, tab + "-390.png"), full_page=True)
             check("390 px: no sideways scroll and 44 px targets", phone)
 
             def quiet():

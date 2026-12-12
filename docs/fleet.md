@@ -9,6 +9,9 @@ journal, cache or text index. Nothing leaves the computer.
 - **Clusters:** a small record per cluster, plus facts that plain code reads from transcripts.
 - **A Ghostty tab opener:** a tab running `claude attach <exact id>`.
 
+The page also has two views of this computer's Claude setup, restored on 12 December 2026 (see
+[Profiles and Skills](#profiles-and-skills)): which launch profile each folder uses, and which skills each account gets.
+
 It uses only documented `claude` commands: `agents --json`, `stop`, `rm`, `attach`, `--bg`, `--name`,
 `--settings` and `--permission-mode`. It never reads under an account folder's `jobs`, `daemon` or `sessions`.
 Nothing polls: the hook runs after each answer, and a read happens when someone asks.
@@ -45,6 +48,9 @@ with one line on stderr, 2 bad arguments.
 | `fleet stop TARGET` | `claude stop <id>` for a background session; an interactive one is refused. |
 | `fleet tail TARGET [--turns N] [--json]` | The last N turns of the transcript, read by plain code. |
 | `fleet ui [url] [--host] [--port]` | Serves the page on loopback (`fleet_page.py`), or prints its sign-in link. |
+| `fleet profile ls [--json]` | Every folder sessions ran in, with its launch profile and where that comes from. |
+| `fleet profile show [FOLDER] [--json]` | A folder's profile and what it keeps: plugin folders, denied MCP servers, plugins off. |
+| `fleet profile set FOLDER NAME\|inherit` | Writes the folder's `.claude-launch`, or removes it so the folder inherits. |
 | `fleet doctor` | Checks this computer is ready for fleet; changes nothing (`fleet_doctor.py`). |
 | `fleet install` | Fixes what doctor marks `fix`: the `fleet` command, `PATH`, `$FLEET_HOME`. |
 
@@ -57,8 +63,41 @@ with one line on stderr, 2 bad arguments.
 | `fleet_watch.py` | The facts files and `show(cluster)`, the `fleet cluster show --json` answer; `turns` for `fleet tail`. |
 | `fleet_tab.py` | `open(target)`: resolve, dedupe by tty, open a Ghostty tab. |
 | `fleet_hook.py`, `hooks/watch.sh` | The Stop and SessionEnd hook. |
-| `fleet_page.py`, `ui/` | The local page: Clusters and Sessions views. |
+| `fleet_page.py`, `ui/` | The local page: Clusters, Sessions, Profiles and Skills views; `fleet profile`. |
+| `fleet_profiles.py`, `ui/profiles.js` | Launch profiles: each folder's `.claude-launch`, each profile's `.args` and `.json`, saving a profile. |
+| `fleet_skills.py`, `fleet_skills_ctl.py`, `ui/skills.js` | The skills tree and its cost per account, and the switches, edits, undo and commit the Skills view makes. |
 | `fleet_doctor.py` | `fleet doctor` and `fleet install`: the checks, the `fleet` command it writes, the `PATH` line. |
+
+## Profiles and Skills
+
+On 7 December 2026 the sessions redesign cut these views with the other parts that reached other computers. On 12
+December 2026 the owner had them back: they are how one sees which profile each folder uses and which tools an
+account lacks. They came back for this computer only. Nothing in them asks another computer, and the question about a
+row (a headless model call) stayed out.
+
+**Profiles** (`GET /api/profiles`, `POST /api/profiles/folder`, `POST /api/profiles/save`). The folders come from the
+transcripts of every account folder (`~/.claude` and each `~/.claude-<name>`) and the live sessions. A folder's
+profile is the nearest `.claude-launch` up from it. A file that holds one `profile <name>` line, with only comments
+and `root` lines around it, is standard; any other file is shown as hand-written and is never rewritten. A profile is
+`<root>/claude/profiles/<name>.args` (plugin folders, one `--settings` file) and its `<name>.json` (MCP servers denied,
+plugins off). A save rewrites those two files, commits only them and pushes when the repository has a remote. The
+roots and the locked plugin folders are set in `$FLEET_HOME/profiles.json`; without that file the view says how to
+write it:
+
+```json
+{"roots": ["~/projects/my-env"], "roots_file": "~/.more-roots", "default_dirs": ["~/projects/my-env/claude"],
+ "locked": {"~/projects/my-env/claude": "your skills"}, "hidden": []}
+```
+
+**Skills** (`GET /api/skills`, `POST /api/skills/op`). The tree is computer > source > skill > file > section > rule.
+Sources: `claude plugin list --json`, the plugin folders the launch profiles name, and the account's own skills
+folder. Each skill shows when it is read (every session, name only, typed only, off) and its cost in tokens per
+session for the account and launch profile picked. A change is staged, previewed (`op: preview`, with what it does to
+every session) and only then written (`op: apply` with the preview's token). It can switch a plugin for an account
+(`enabledPlugins`), set a skill's mode (`skillOverrides`, or `disable-model-invocation` in a writable SKILL.md), edit
+a description or a skill file, set a plugin setting, undo the last change and commit an edited file. An installed
+plugin copy is read only. Every settings change is also kept in `$FLEET_HOME/settings-overrides.json`, so a setup
+script that rewrites `settings.json` can apply it again.
 
 ## Clusters
 

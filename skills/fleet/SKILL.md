@@ -1,7 +1,7 @@
 ---
 name: fleet
-description: The Claude Code sessions of this computer and clusters of them with a manager - list the live sessions, start a named cluster of background sessions, see what every member is doing and who owes a report, brief the manager, open any session in a Ghostty tab, stop one. Use when the user says "/fleet", "which sessions are running", "start a cluster", "what is everyone doing", "open that session", or when you are a cluster's manager. Verbs - sessions, cluster, open, stop, tail, ui.
-argument-hint: "[sessions|cluster|open|stop|tail|ui] ..."
+description: The Claude Code sessions of this computer and clusters of them with a manager - list the live sessions, start a named cluster of background sessions, see what every member is doing and who owes a report, brief the manager, open any session in a Ghostty tab, stop one. Use when the user says "/fleet", "which sessions are running", "start a cluster", "what is everyone doing", "open that session", or when you are a cluster's manager. Also "which profile does this folder use", "which skills does this account get". Verbs - sessions, cluster, open, stop, tail, ui, profile.
+argument-hint: "[sessions|cluster|open|stop|tail|ui|profile] ..."
 allowed-tools:
   - Bash
   - SendMessage
@@ -25,7 +25,8 @@ and shows its output. `/fleet` with no arguments runs `fleet sessions`. Everythi
 | `fleet open TARGET [--print]` | A Ghostty tab running `claude attach <exact id>`; `--print` gives the command line. |
 | `fleet stop TARGET` | `claude stop` for a background session; an interactive one is refused. |
 | `fleet tail TARGET [--turns N] [--json]` | The last turns of a session's transcript. |
-| `fleet ui` | Serves this computer's page (Clusters and Sessions) on loopback; `fleet ui url` prints its sign-in link. |
+| `fleet ui` | Serves this computer's page (Clusters, Sessions, Profiles, Skills) on loopback; `fleet ui url` prints its sign-in link. |
+| `fleet profile ls\|show [FOLDER]\|set FOLDER NAME` | Which launch profile each folder's new sessions get, what a profile keeps, and setting it (`inherit` removes it). |
 
 TARGET is `<cluster>/<short>` or an exact 8-hex id. Exit codes: 0 done, 1 refused with one line on stderr, 2 bad
 arguments.

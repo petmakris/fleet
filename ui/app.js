@@ -1,5 +1,6 @@
 "use strict";
-// This computer's fleet page: a Clusters view and a live Sessions list, served by `fleet ui` (fleet_page.py).
+// This computer's fleet page: a Clusters view, a live Sessions list, and the Profiles and Skills views (profiles.js,
+// skills.js, kit.js), served by `fleet ui` (fleet_page.py).
 // It reads on open, on focus and after an action, never on a timer, and writes only through POSTs that name a
 // session or a cluster member (never a command). Every value reaches the page through textContent.
 
@@ -233,14 +234,20 @@ async function load() {
   }
 }
 
+const VIEWS = ["clusters", "sessions", "profiles", "skills"];
+// Profiles and Skills (profiles.js, skills.js) read when their tab first opens and on their own Refresh.
 function showView(name) {
-  for (const v of ["clusters", "sessions"]) {
+  if (!VIEWS.includes(name)) name = "clusters";
+  for (const v of VIEWS) {
     $("view-" + v).hidden = v !== name;
     $("tab-" + v).setAttribute("aria-selected", String(v === name));
   }
+  if (name === "profiles" && typeof loadProfiles === "function" && !P.data) loadProfiles();
+  if (name === "skills" && typeof window.loadSkills === "function") window.loadSkills();
+  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
 }
-$("tab-clusters").addEventListener("click", () => showView("clusters"));
-$("tab-sessions").addEventListener("click", () => showView("sessions"));
+for (const v of VIEWS) $("tab-" + v).addEventListener("click", () => showView(v));
+addEventListener("DOMContentLoaded", () => { if (location.hash.length > 1) showView(location.hash.slice(1)); });
 window.addEventListener("focus", load);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
 load();

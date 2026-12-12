@@ -5,6 +5,7 @@
 - `fleet cluster ...`: start, add to, list, show, brief and end a cluster (fleet_cluster.py, fleet_watch.py).
 - `fleet open TARGET`: a Ghostty tab running `claude attach <exact id>` (fleet_tab.py).
 - `fleet stop TARGET`, `fleet tail TARGET`, and `fleet ui`, the local page (fleet_page.py).
+- `fleet profile ls|show|set`: which launch profile each folder's new sessions get (fleet_profiles.py).
 - `fleet doctor` and `fleet install`: is this computer ready, and make it so (fleet_doctor.py).
 
 It knows no other computer. The design is docs/fleet.md. Stdlib only, Python 3.9+. State: $FLEET_HOME
@@ -382,7 +383,7 @@ def read_spec(path):
 
 # ---------------------------------------------------------------- cli
 
-PUBLIC = "{sessions,cluster,open,stop,tail,ui,doctor,install}"  # every verb; `fleet --help` lists them all
+PUBLIC = "{sessions,cluster,open,stop,tail,ui,profile,doctor,install}"  # every verb; `fleet --help` lists them all
 
 
 def cluster_cmd(a):
@@ -490,6 +491,14 @@ def parser():
     u.add_argument("what", nargs="?", choices=["url"])
     u.add_argument("--port", type=int)
     u.add_argument("--host")
+    pr = sub.add_parser("profile", help="which launch profile a folder's new sessions get").add_subparsers(dest="profile_cmd", required=True)
+    pr.add_parser("ls", help="every folder sessions ran in, with its profile").add_argument("--json", action="store_true")
+    s = pr.add_parser("show", help="a folder's profile and what it keeps")
+    s.add_argument("folder", nargs="?")
+    s.add_argument("--json", action="store_true")
+    s = pr.add_parser("set", help="set a folder's profile, or `inherit`")
+    s.add_argument("folder")
+    s.add_argument("name")
     sub.add_parser("doctor", help="check this computer is ready for fleet; changes nothing")
     sub.add_parser("install", help="put `fleet` on a plain terminal's PATH and fix what doctor marks fix")
     return p
@@ -517,6 +526,10 @@ def main(argv=None):
         elif a.cmd == "ui":
             import fleet_page
             fleet_page.verb(a.what, a.port, a.host)
+        elif a.cmd == "profile":
+            import fleet_page
+            fleet_page.profile_cmd(a.profile_cmd, getattr(a, "folder", None), getattr(a, "name", None),
+                                   getattr(a, "json", False))
         elif a.cmd in ("doctor", "install"):
             import fleet_doctor
             return fleet_doctor.run(fix=a.cmd == "install")

@@ -1,0 +1,374 @@
+{
+ "machines": [
+  {
+   "k": "machine",
+   "t": "this-computer",
+   "home": "/home/me",
+   "as_of": 1797066539.987296,
+   "c": [
+    {
+     "k": "source",
+     "t": "notes",
+     "kind": "plugin",
+     "sub": "market",
+     "path": "~/.claude/plugins/cache/market/notes/1.2.0",
+     "pid": "notes@market",
+     "enabled": true,
+     "scope": "user",
+     "version": "1.2.0",
+     "versions": 1,
+     "profiles": [],
+     "key": "/home/me/.claude/plugins/cache/market/notes/1.2.0",
+     "settings": [],
+     "own": false,
+     "c": [
+      {
+       "k": "skill",
+       "t": "notes",
+       "x": "Keep short notes in a folder and find them again.",
+       "typed": false,
+       "path": "~/.claude/plugins/cache/market/notes/1.2.0/skills/notes",
+       "c": [
+        {
+         "k": "file",
+         "t": "SKILL.md",
+         "kb": 0.2,
+         "b": 187,
+         "path": "~/.claude/plugins/cache/market/notes/1.2.0/skills/notes/SKILL.md",
+         "c": [
+          {
+           "k": "sec",
+           "t": "Rules",
+           "c": [
+            {
+             "k": "rule",
+             "t": "Say what you did.",
+             "x": "**Say what you did.** Lead with the result."
+            },
+            {
+             "k": "rule",
+             "t": "One pass.",
+             "x": "**One pass.** A sentence reads once."
+            }
+           ]
+          }
+         ],
+         "load": "called"
+        }
+       ],
+       "tc": 36,
+       "kb": 0.2,
+       "b": 187,
+       "uses": [],
+       "q": "notes:notes",
+       "tl": 21,
+       "tn": 5,
+       "mode": {
+        "~/.claude": "on"
+       },
+       "cost": {
+        "~/.claude": 21
+       }
+      }
+     ],
+     "ro": "An installed copy in the plugin cache: an update replaces it. The real source is market.",
+     "repo": "",
+     "pinned": [
+      "job"
+     ],
+     "on": {
+      "~/.claude": true
+     }
+    },
+    {
+     "k": "source",
+     "t": "my-env",
+     "kind": "profile plugin dir",
+     "sub": "",
+     "path": "~/projects/my-env/claude",
+     "pid": "my-env@inline",
+     "enabled": null,
+     "scope": "",
+     "version": "",
+     "versions": 1,
+     "profiles": [
+      "personal",
+      "default"
+     ],
+     "key": "/home/me/projects/my-env/claude",
+     "settings": [],
+     "c": [
+      {
+       "k": "skill",
+       "t": "cleanup",
+       "x": "Audit and prune this computer's Claude setup.",
+       "typed": true,
+       "path": "~/projects/my-env/claude/skills/cleanup",
+       "c": [
+        {
+         "k": "file",
+         "t": "SKILL.md",
+         "kb": 0.2,
+         "b": 218,
+         "path": "~/projects/my-env/claude/skills/cleanup/SKILL.md",
+         "c": [
+          {
+           "k": "sec",
+           "t": "Rules",
+           "c": [
+            {
+             "k": "rule",
+             "t": "Say what you did.",
+             "x": "**Say what you did.** Lead with the result."
+            },
+            {
+             "k": "rule",
+             "t": "One pass.",
+             "x": "**One pass.** A sentence reads once."
+            }
+           ]
+          }
+         ],
+         "load": "called"
+        }
+       ],
+       "tc": 37,
+       "kb": 0.2,
+       "b": 218,
+       "uses": [],
+       "q": "my-env:cleanup",
+       "tl": 21,
+       "tn": 6,
+       "mode": {
+        "~/.claude": "typed"
+       },
+       "cost": {
+        "~/.claude": 0
+       }
+      },
+      {
+       "k": "skill",
+       "t": "house-style",
+       "x": "Rules for pages, diagrams and documents. Load before building a page.",
+       "typed": false,
+       "path": "~/projects/my-env/claude/skills/house-style",
+       "c": [
+        {
+         "k": "file",
+         "t": "SKILL.md",
+         "kb": 0.2,
+         "b": 219,
+         "path": "~/projects/my-env/claude/skills/house-style/SKILL.md",
+         "c": [
+          {
+           "k": "sec",
+           "t": "Rules",
+           "c": [
+            {
+             "k": "rule",
+             "t": "Say what you did.",
+             "x": "**Say what you did.** Lead with the result."
+            },
+            {
+             "k": "rule",
+             "t": "One pass.",
+             "x": "**One pass.** A sentence reads once."
+            }
+           ]
+          }
+         ],
+         "load": "called"
+        }
+       ],
+       "tc": 38,
+       "kb": 0.2,
+       "b": 219,
+       "uses": [],
+       "q": "my-env:house-style",
+       "tl": 30,
+       "tn": 7,
+       "mode": {
+        "~/.claude": "on"
+       },
+       "cost": {
+        "~/.claude": 30
+       }
+      },
+      {
+       "k": "skill",
+       "t": "verification",
+       "x": "How to prove a claim about code with a command before stating it.",
+       "typed": false,
+       "path": "~/projects/my-env/claude/skills/verification",
+       "c": [
+        {
+         "k": "file",
+         "t": "SKILL.md",
+         "kb": 0.2,
+         "b": 217,
+         "path": "~/projects/my-env/claude/skills/verification/SKILL.md",
+         "c": [
+          {
+           "k": "sec",
+           "t": "Rules",
+           "c": [
+            {
+             "k": "rule",
+             "t": "Say what you did.",
+             "x": "**Say what you did.** Lead with the result."
+            },
+            {
+             "k": "rule",
+             "t": "One pass.",
+             "x": "**One pass.** A sentence reads once."
+            }
+           ]
+          }
+         ],
+         "load": "called"
+        }
+       ],
+       "tc": 38,
+       "kb": 0.2,
+       "b": 217,
+       "uses": [],
+       "q": "my-env:verification",
+       "tl": 29,
+       "tn": 7,
+       "mode": {
+        "~/.claude": "on"
+       },
+       "cost": {
+        "~/.claude": 29
+       }
+      }
+     ],
+     "ro": "",
+     "repo": "",
+     "pinned": [],
+     "on": {
+      "~/.claude": true
+     }
+    },
+    {
+     "k": "source",
+     "t": "Your skills",
+     "kind": "user skills",
+     "sub": "",
+     "path": "~/.claude/skills",
+     "pid": "",
+     "enabled": null,
+     "scope": "",
+     "version": "",
+     "versions": 1,
+     "profiles": [],
+     "key": "/home/me/.claude/skills",
+     "c": [
+      {
+       "k": "skill",
+       "t": "my-own",
+       "x": "A skill of the user's own, outside any plugin.",
+       "typed": false,
+       "path": "~/.claude/skills/my-own",
+       "c": [
+        {
+         "k": "file",
+         "t": "SKILL.md",
+         "kb": 0.2,
+         "b": 186,
+         "path": "~/.claude/skills/my-own/SKILL.md",
+         "c": [
+          {
+           "k": "sec",
+           "t": "Rules",
+           "c": [
+            {
+             "k": "rule",
+             "t": "Say what you did.",
+             "x": "**Say what you did.** Lead with the result."
+            },
+            {
+             "k": "rule",
+             "t": "One pass.",
+             "x": "**One pass.** A sentence reads once."
+            }
+           ]
+          }
+         ],
+         "load": "called"
+        }
+       ],
+       "tc": 36,
+       "kb": 0.2,
+       "b": 186,
+       "uses": [],
+       "q": "my-own",
+       "tl": 18,
+       "tn": 3,
+       "mode": {
+        "~/.claude": "on"
+       },
+       "cost": {
+        "~/.claude": 18
+       }
+      }
+     ],
+     "ro": "",
+     "repo": "",
+     "pinned": [],
+     "on": {
+      "~/.claude": true
+     }
+    }
+   ],
+   "configs": [
+    {
+     "name": "~/.claude",
+     "settings": "/home/me/.claude/settings.json",
+     "shared": [],
+     "bad": "",
+     "plugins": {
+      "notes@market": true,
+      "chat@market": true
+     },
+     "overrides": {}
+    }
+   ],
+   "launches": [
+    {
+     "name": "default",
+     "dirs": [
+      "/home/me/projects/my-env/claude"
+     ],
+     "off": []
+    },
+    {
+     "name": "job",
+     "dirs": [],
+     "off": [
+      "notes@market"
+     ]
+    },
+    {
+     "name": "personal",
+     "dirs": [
+      "/home/me/projects/my-env/claude"
+     ],
+     "off": [
+      "chat@market"
+     ]
+    }
+   ],
+   "totals": {
+    "~/.claude": {
+     "default": 98,
+     "job": 18,
+     "personal": 98
+    }
+   },
+   "last": null
+  }
+ ],
+ "notices": [],
+ "as_of": 1797066539.9873312
+}

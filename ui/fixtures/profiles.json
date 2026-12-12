@@ -1,0 +1,107 @@
+{
+ "configured": true,
+ "folders": [
+  {
+   "path": "/home/me/projects/my-env",
+   "display": "~/projects/my-env",
+   "sessions": 14,
+   "lastUsed": 1765500000.0,
+   "source": {
+    "kind": "here",
+    "profile": "personal",
+    "from": null,
+    "content": null
+   }
+  },
+  {
+   "path": "/home/me/projects/shop",
+   "display": "~/projects/shop",
+   "sessions": 5,
+   "lastUsed": 1765300000.0,
+   "source": {
+    "kind": "none",
+    "profile": null,
+    "from": null,
+    "content": null
+   }
+  },
+  {
+   "path": "/home/me/projects/blog",
+   "display": "~/projects/blog",
+   "sessions": 3,
+   "lastUsed": 1765400000.0,
+   "source": {
+    "kind": "here",
+    "profile": "personal",
+    "from": null,
+    "content": null
+   }
+  },
+  {
+   "path": "/home/me/projects/shop/api",
+   "display": "~/projects/shop/api",
+   "sessions": 2,
+   "lastUsed": 1765200000.0,
+   "source": {
+    "kind": "none",
+    "profile": null,
+    "from": null,
+    "content": null
+   }
+  }
+ ],
+ "profiles": [
+  {
+   "name": "job",
+   "repo": "~/projects/my-env",
+   "pluginDirs": [],
+   "denied": [],
+   "disabledPlugins": [
+    "notes@market"
+   ]
+  },
+  {
+   "name": "personal",
+   "repo": "~/projects/my-env",
+   "pluginDirs": [
+    "~/projects/my-env/claude"
+   ],
+   "denied": [
+    "mcp__claude_ai_Mail"
+   ],
+   "disabledPlugins": [
+    "chat@market"
+   ]
+  }
+ ],
+ "tools": [
+  {
+   "id": "~/projects/my-env/claude",
+   "kind": "pluginDir",
+   "label": "your skills",
+   "locked": true
+  },
+  {
+   "id": "mcp__claude_ai_Mail",
+   "kind": "mcp",
+   "label": "Mail",
+   "locked": false
+  },
+  {
+   "id": "notes@market",
+   "kind": "plugin",
+   "label": "notes",
+   "locked": false
+  },
+  {
+   "id": "chat@market",
+   "kind": "plugin",
+   "label": "chat",
+   "locked": false
+  }
+ ],
+ "toolsError": null,
+ "auditFindings": null,
+ "auditHint": "",
+ "home": "/home/me"
+}

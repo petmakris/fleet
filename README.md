@@ -83,11 +83,14 @@ fleet open <c>/<short>               step into a session in a Ghostty tab
 fleet tail <c>/<short>               its last turns
 fleet stop <c>/<short>               stop one
 fleet cluster end <c> --rm           stop and remove them all
-fleet ui                             the page
+fleet ui                             the page: Clusters, Sessions, Profiles and Skills
+fleet profile ls | show | set        which launch profile each folder's new sessions get
 fleet doctor | install               check, and fix, this computer's setup
 ```
 
-The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
+The page also has a **Profiles** view (which launch profile each folder uses, and what each profile switches on or
+off) and a **Skills** view (every skill this computer's accounts can reach, what each costs every session, and
+switches per account). The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
 
 ## Install
 

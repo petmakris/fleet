@@ -216,7 +216,7 @@ def test_no_retired_verb_parses(world, verb):
 def test_help_lists_only_the_verbs_of_this_computer():
     r = subprocess.run([sys.executable, os.path.join(ROOT, "fleet.py"), "--help"], capture_output=True, text=True)
     assert r.returncode == 0
-    assert re.search(r"\{sessions,cluster,open,stop,tail,ui,doctor,install\}", r.stdout)
+    assert re.search(r"\{sessions,cluster,open,stop,tail,ui,profile,doctor,install\}", r.stdout)
     for word in ("machine", "hub", "session index", "respawn", "take"):
         assert word not in r.stdout.lower(), word
 
@@ -227,8 +227,9 @@ PAGE_FILES = ("ui", "fleet_page.py", os.path.join("tests", "test_fleet_ui.py"),
 
 def test_nothing_in_fleet_knows_another_computer_or_the_cut_parts():
     """`grep -rn "ssh\\|machines.json\\|sessions_dir\\|respawn\\|PETROS" fleet/` finds nothing outside the page
-    job's files (and this test, which names them)."""
-    pat = re.compile(r"\bssh\b|machines\.json|sessions_dir|respawn|PETROS")
+    job's files (and this test, which names them). Profiles and Skills came back on 12 December 2026 for this computer
+    only: their remote verbs (`_skills`, `_skills_op`), fan-out and the question route stay out."""
+    pat = re.compile(r"\bssh\b|machines\.json|sessions_dir|respawn|PETROS|\b_skills(_op)?\b|fan_out|run_remote|/api/skills/ask")
     hits = []
     for d, _, files in os.walk(ROOT):
         rel = os.path.relpath(d, ROOT)
