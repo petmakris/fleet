@@ -162,3 +162,35 @@ def test_without_commands_or_a_job_profile_the_answer_is_still_whole():
     assert a["noCommand"] == ["~/.claude", "~/.claude-work", "~/.claude-spare"] and len(a["folders"]) == 3
     b = st.build(dict(CONF, job_profile="nope"), PDATA, ACCOUNTS, None)
     assert b["jobProfile"] == "" and not any(c["job"] for c in b["commands"])
+
+
+def test_a_profile_names_the_command_to_prefer_and_an_unknown_one_is_dropped():
+    a = st.build(dict(CONF, prefer={"office": "@work", "home": "@nobody", "job": 3}), PDATA, ACCOUNTS, SOURCES)
+    assert {p["name"]: p["prefer"] for p in a["profiles"]} == {"home": "", "job": "", "office": "@work"}
+    assert all(p["prefer"] == "" for p in answer()["profiles"])
+
+
+def test_a_form_carries_the_hint_the_config_gives_its_name():
+    a = st.build(dict(CONF, hints={"browser-a": "a browser with nothing signed in", "browser-b": 7}), PDATA, ACCOUNTS, SOURCES)
+    hints = {f["name"]: f["hint"] for t in a["tools"] for f in t["forms"]}
+    assert hints["browser-a"] == "a browser with nothing signed in" and hints["browser-b"] == "" and hints["draw"] == ""
+
+
+def folder(display, profile=None, kind=None):
+    return {"path": HOME + display[1:], "display": display, "sessions": 0, "lastUsed": 0,
+            "source": {"kind": kind or ("here" if profile else "none"), "profile": profile, "from": None, "content": None}}
+
+
+def test_a_folder_without_a_profile_is_suggested_one_from_below_beside_or_its_name():
+    folders = [folder("~/p/shop"), folder("~/p/shop/api", "office"), folder("~/p/shop/web", "office"), folder("~/p/shop/old", "home"),
+               folder("~/p/kit-docs"), folder("~/p/kit", "office"),
+               folder("~/p/my-home"), folder("~/p/job-notes"), folder("~/p/plain"), folder("~/p/tie"),
+               folder("~/p/tie/x", "home"), folder("~/p/tie/y", "office"), folder("~/p/.cache/home"), folder("~/p/custom", kind="custom")]
+    got = st.suggestions(folders, ["home", "office"])
+    assert {k[len(HOME):]: v for k, v in got.items()} == {
+        "/p/shop": {"profile": "office", "why": "most folders below it use it"},
+        "/p/kit-docs": {"profile": "office", "why": "~/p/kit beside it uses it"},
+        "/p/my-home": {"profile": "home", "why": "its name holds the profile's name"}}
+    a = st.build(CONF, dict(PDATA, folders=folders), ACCOUNTS, SOURCES)
+    assert {f["display"]: f["suggest"]["profile"] for f in a["folders"] if f["suggest"]} == {
+        "~/p/shop": "office", "~/p/kit-docs": "office", "~/p/my-home": "home"}

@@ -245,6 +245,8 @@ def tool_is_on(p, t):
         return t["id"] in p["pluginDirs"]
     if t["kind"] == "mcp":
         return t["id"] not in p["denied"]
+    if t.get("loginOff"):  # off in the login: on only where the profile turns it on
+        return t["id"] in (p.get("enabledPlugins") or [])
     return t["id"] not in p["disabledPlugins"]
 
 
@@ -566,6 +568,12 @@ def build_tools(cfg, mcp):
               for m in mcp if m["prefix"] not in global_deny]
     tools += [{"id": k, "kind": "plugin", "label": k.split("@")[0], "locked": False}
               for k, v in enabled.items() if v is True]
+    # A plugin the login has installed but switched off is listed too once a profile names it: a profile can turn
+    # it on, so the switch is real, and the page then shows every plugin switch a profile's card speaks of.
+    for p in read_profiles(cfg):
+        for k in p["disabledPlugins"] + p["enabledPlugins"]:
+            if k in enabled and not any(t["id"] == k for t in tools):
+                tools.append({"id": k, "kind": "plugin", "label": k.split("@")[0], "locked": False, "loginOff": True})
     return tools
 
 
@@ -712,6 +720,7 @@ def save_profile(cfg, cache, body):
     plugin_dirs = _string_list(body, "pluginDirs")
     denied = _string_list(body, "denied")
     disabled = _string_list(body, "disabledPlugins")
+    turned_on = _string_list(body, "enabledPlugins") if "enabledPlugins" in body else None
     args_path, json_path = profile_files(cfg, name)
     with open(args_path) as f:
         args_text = f.read()
@@ -732,16 +741,21 @@ def save_profile(cfg, cache, body):
     mcp, err = cache.mcp_list(False)
     # Without the server list every deny entry looks unmanaged, and a server just switched on would stay off.
     if err:
-        raise ProfileError(503, "MCP server list unavailable; press Refresh tools and retry")
+        raise ProfileError(503, "MCP server list unavailable; press Read again on the Profiles overview and retry")
     tools = build_tools(cfg, mcp)
     known = lambda kind: {t["id"] for t in tools if t["kind"] == kind}  # noqa: E731
     dirs, servers, plugins = known("pluginDir"), known("mcp"), known("plugin")
+    login_off = {t["id"] for t in tools if t.get("loginOff")}
+    if turned_on is None:
+        turned_on = before["enabledPlugins"]
+    turned_on = [k for k in turned_on if k not in disabled]
     for d in cfg.locked:
         if d not in plugin_dirs:
             raise ProfileError(400, "%s cannot be switched off" % d)
     unknown = [d for d in plugin_dirs if d not in dirs and d not in before["pluginDirs"]] \
         + [d for d in denied if d not in servers and d not in before["denied"]] \
-        + [p for p in disabled if p not in plugins and p not in before["disabledPlugins"]]
+        + [p for p in disabled if p not in plugins and p not in before["disabledPlugins"]] \
+        + [p for p in turned_on if p not in login_off and p not in before["enabledPlugins"]]
     if unknown:
         raise ProfileError(400, "unknown tools: %s" % ", ".join(unknown))
     pdir, repo = cfg.profile_home(name)
@@ -764,12 +778,20 @@ def save_profile(cfg, cache, body):
     for k, v in old_enabled.items():
         if k not in plugins:
             enabled[k] = v
+        elif k in login_off:  # on only by the profile's own `true`; switched off, an earlier `false` stays
+            if k in turned_on:
+                enabled[k] = True
+            elif v is False or k in disabled:
+                enabled[k] = False
         elif k in disabled:
             enabled[k] = False
         elif v is not False:
             enabled[k] = v
     for k in disabled:
         enabled.setdefault(k, False)
+    for k in turned_on:
+        if k in login_off:
+            enabled[k] = True
     if enabled != old_enabled:
         if enabled:
             nxt["enabledPlugins"] = enabled
@@ -783,8 +805,8 @@ def save_profile(cfg, cache, body):
     if not _git(repo, "status", "--porcelain", "--", *paths):
         return {"committed": False, "commit": None, "message": None, "pushed": False, "pushError": None,
                 "hasRemote": remote}
-    message = commit_message(name, before, {"pluginDirs": plugin_dirs, "denied": denied,
-                                            "disabledPlugins": disabled}, tools)
+    message = commit_message(name, before, {"pluginDirs": plugin_dirs, "denied": denied, "disabledPlugins": disabled,
+                                            "enabledPlugins": turned_on}, tools)
     # Naming the paths commits only them, so another session's staged or unstaged work never rides along; `add`
     # runs on untracked paths only, so a refused commit leaves the index as it was.
     untracked = []

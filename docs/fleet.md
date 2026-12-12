@@ -108,6 +108,16 @@ settings in `$FLEET_HOME/profiles.json`:
  "jobs": ["@work"], "job_profile": "job", "scan": ["~/projects"], "scan_depth": 2}
 ```
 
+Two optional keys more: `"prefer": {"office": "@work"}` names the start command to recommend for a profile's folders
+(the answer and every fix text put it first, and each start line says why it was chosen), and
+`"hints": {"browser-a": "a browser with nothing signed in"}` gives one plain line for a plugin, server or connector by
+its name, shown in its chip. A fix text names only a start that was checked to give the tool. A folder without a
+profile is suggested one when the listed folders below it mostly use one, when a folder beside it whose name starts
+with the same word does, or when its name holds a profile's name; the suggestion is a staged move like any other. A
+folder with six or more folders inside that hold nothing further starts closed, as one row. The switches of a profile
+also list a plugin the login has installed but switched off once any profile names it: such a plugin is on only
+where the profile's own `enabledPlugins` says `true`, and its switch writes exactly that.
+
 Reading every login takes seconds, so `/api/start` keeps that part for ten minutes; "Read again" (`?refresh=1`)
 reads it now. A profile's settings file is read for `permissions.deny`, `deniedMcpServers`,
 `env.ENABLE_CLAUDEAI_MCP_SERVERS` and `enabledPlugins` (false turns off, true turns on), and its `--mcp-config`

@@ -200,6 +200,8 @@ def main():
                 expect(page.locator("#st-need [data-line]")).to_have_text("cd ~/projects/shop && @main")
                 rows = page.locator("#st-need .st-rows").first.inner_text()
                 assert "Yes, through the local server browser." in rows and "Yes, through claude.ai." in rows, rows
+                expect(page.locator("#st-need .st-why")).to_contain_text("your most used folder without a profile, with @main.")
+                expect(page.locator(".st-tick", has_text="browser").locator("small")).to_have_text("a browser with nothing signed in")
                 top = box(page, "#st-need")
                 assert top["y"] < 300, top  # the first card under the rule, above the fold
                 page.screenshot(path=os.path.join(SHOTS, "profiles.png"), full_page=True)
@@ -233,12 +235,34 @@ def main():
                 page.locator("#st-check .seg button", has_text="You, in a folder").click()
             check("Profiles: a folder and a start command give the sum and every missing tool by reason; a job shows at once", check_folder)
 
+            def fixes_and_suggestions():
+                # every "Use X here" was checked to give the tool, and a profile's own command leads
+                bad = page.evaluate("""() => { const out = [];
+                  for (const c of stCmds()) for (const p of stFolderProfiles()) for (const t of ST.data.tools.filter((t) => t.reachable).flatMap(stSplit)) {
+                    const r = stEval(t, stRes(c, p)); if (r.on) continue;
+                    const m = stFix(t, r, c, p).match(/^Use (.+?) here\\./);
+                    if (m) for (const n of m[1].split(/, | or /)) if (!stIsOn(t, n, p)) out.push([t.label, c, p, n]);
+                    const say = stSay(t, r, p).flat(Infinity).filter((x) => typeof x === "string").join("");
+                    const cl = say.replace(/^; /, "").replace(/\\.$/, "").split(", and "); if (new Set(cl).size !== cl.length) out.push(["twice", say]);
+                  } return out; }""")
+                assert bad == [], bad
+                assert page.evaluate("stPrefer('personal')") == "@main"
+                sug = page.locator("[data-suggest='~/projects/blog-drafts']")
+                expect(sug).to_have_text("Move to profile personal")
+                expect(page.locator("#st-noprof .st-sugg")).to_contain_text("Suggested because ~/projects/blog beside it uses it.")
+                sug.click()
+                assert "~/projects/blog-drafts will get profile personal." in page.inner_text("#st-bar")
+                assert not [w for w in writes() if "/api/profiles/folder" in w], writes()  # staged, not written
+                page.locator("#st-revert").click()
+                expect(page.locator("#st-bar")).to_have_count(0)
+            check("Profiles: a fix names only a start that gives the tool, and a suggested move is staged, not saved", fixes_and_suggestions)
+
             def stage_a_move():
                 expect(page.locator(".st-pc")).to_have_count(2)
                 tree = page.inner_text(".st-pc[data-profile=personal]")
                 for want in ("my-env", "blog", "14 sessions", "sessions started here", "Move to"):
                     assert want in tree, (want, tree)
-                page.locator("#st-noprof .act").click()
+                page.locator("#st-noprof .act").first.click()
                 page.locator(".st-mv .st-menu-btn[title='Move ~/projects/shop to another profile']").click()
                 expect(page.locator(".st-item[aria-selected=true]")).to_contain_text("no profile")
                 page.locator(".st-item", has_text="profile personal").click()

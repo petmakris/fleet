@@ -537,3 +537,23 @@ def test_the_page_may_set_a_profile_on_any_folder_under_the_scan_list_and_nowher
             prof.set_folder_profile(cfg, [], bad, "home")
         assert e.value.status == 400
     assert not (outside / ".claude-launch").exists()
+
+
+def test_a_plugin_the_login_has_off_is_a_switch_once_a_profile_names_it(pw):
+    """The card says a profile turns a plugin off; its switches must show that plugin, installed-but-off included.
+    Such a plugin is on only by the profile's own `true`, and a save writes exactly that."""
+    js = dict(WORK_JSON, enabledPlugins={"gamma@mk": False, "other@mk": False})
+    write(os.path.join(pw.pdir, "work.json"), json.dumps(js) + "\n")
+    tools = prof.build_tools(pw.cfg(), glue.PROFILE_TOOLS.mcp_list()[0])
+    assert {t["id"]: t.get("loginOff", False) for t in tools if t["kind"] == "plugin"} == {
+        "alpha@mk": False, "beta@mk": False, "gamma@mk": True}  # other@mk is unknown to the login: not a switch
+    gamma = next(t for t in tools if t["id"] == "gamma@mk")
+    work = next(p for p in prof.read_profiles(pw.cfg()) if p["name"] == "work")
+    assert not prof.tool_is_on(work, gamma) and not prof.tool_is_on(dict(work, disabledPlugins=[]), gamma)
+    body = {"name": "work", "pluginDirs": work["pluginDirs"], "denied": work["denied"],
+            "disabledPlugins": ["other@mk"], "enabledPlugins": ["gamma@mk"]}
+    res = prof.save_profile(pw.cfg(), glue.PROFILE_TOOLS, body)
+    assert res["message"] == "profiles: work — gamma on"
+    assert pw.work_json()["enabledPlugins"] == {"gamma@mk": True, "other@mk": False}
+    res = prof.save_profile(pw.cfg(), glue.PROFILE_TOOLS, dict(body, enabledPlugins=[]))
+    assert res["message"] == "profiles: work — gamma off" and "gamma@mk" not in pw.work_json()["enabledPlugins"]

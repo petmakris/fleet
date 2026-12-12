@@ -46,7 +46,7 @@ function stSay(tool, r, prof) {
     return [stEl("span", { class: "st-yes" }, "Yes"), how.length ? ", " + stAnd(how) : "", skills ? ", " + stPlural(skills, "skill") : "", ".",
       rest.map((x) => " No " + x.f.variant + ": " + stPart(x, prof, false) + ".")];
   }
-  const parts = r.all.filter((x) => !["no-login", "login-off", "unknown"].includes(x.w)).map((x) => stPart(x, prof, multi));
+  const parts = r.all.filter((x) => !["no-login", "login-off", "unknown"].includes(x.w)).map((x) => stPart(x, prof, multi)).filter((x, i, all) => all.indexOf(x) === i);  // one clause once
   return [stEl("span", { class: "st-no" }, "No"), "; " + (parts.length ? parts.join(", and ") : stPart(r.all[0], prof, false)) + "."];
 }
 function stPart(x, prof, multi) {
@@ -59,19 +59,33 @@ function stPart(x, prof, multi) {
   if (x.w === "unknown") return "this login could not be read";
   return "this login does not have it";
 }
-// How to get a missing tool: another command here, another folder, or a sign-in.
+// How to get a missing tool: another command here, another folder, or a sign-in. Every start it names was checked
+// to give the tool (stIsOn), and for a profile's folders the profile's preferred command comes first.
+const stPrefer = (prof) => (ST.data.profiles.find((p) => p.name === prof) || {}).prefer || "";
 function stFix(tool, r, cmd, prof, job) {
-  const cmds = (job ? stJobCmds() : stCmds()).filter((c) => c !== cmd && stIsOn(tool, c, prof));
-  const profs = stFolderProfiles().filter((p) => p !== prof && stIsOn(tool, cmd, p));
+  const first = (cs, p) => cs.slice().sort((a, b) => (b === stPrefer(p)) - (a === stPrefer(p)));
+  const cmds = first((job ? stJobCmds() : stCmds()).filter((c) => c !== cmd && stIsOn(tool, c, prof)), prof);
   let s = "";
-  if (cmds.length) s = job ? "A job on the login of " + stOr(cmds) + " gets it." : "Use " + stOr(cmds) + " here.";
-  else if (job) s = profs.length ? "A job that needs it must start with another profile." : "";
-  else if (profs.length) s = "Start in " + stOr(profs.map(stIn)) + ".";
-  else for (const c of stCmds()) { const p = stFolderProfiles().find((q) => stIsOn(tool, c, q)); if (p !== undefined) { s = "Use " + c + " in " + stIn(p) + "."; break; } }
+  if (cmds.length) s = job ? "A job on the login of " + stOr(cmds) + " gets it." : "Use " + (cmds[0] === stPrefer(prof) ? cmds[0] : stOr(cmds)) + " here.";
+  else if (job) s = stFolderProfiles().some((p) => stIsOn(tool, cmd, p)) ? "A job that needs it must start with another profile." : "";
+  else {
+    const ways = stFolderProfiles().filter((p) => p !== prof).map((p) => ({ p, c: first([cmd].concat(stCmds().filter((c) => c !== cmd)), p).find((c) => stIsOn(tool, c, p)) })).filter((w) => w.c);
+    const same = ways.filter((w) => w.c === cmd), w = same.length ? null : ways[0];
+    if (same.length) s = "Start in " + stOr(same.map((x) => stIn(x.p))) + ".";
+    else if (w) s = "Use " + w.c + " in " + stIn(w.p) + ".";
+  }
   const si = r.all.find((x) => x.w === "sign-in");
   if (si) s += (s ? " Or sign in: " : "Sign in: ") + (si.f.kind === "connector" ? "open claude.ai → Settings → Connectors while signed in as this login." : "start a session with this command and type /mcp.");
   else if (r.all.some((x) => x.w === "down")) s += (s ? " Or check" : "Check") + " that the server runs.";
   return s;
+}
+// One plain line about a tool: the hint the computer's settings give its form, or how its several forms relate.
+const ST_KIND = { plugin: "a plugin", connector: "claude.ai", server: "a local server", dir: "a plugin folder" };
+function stHint(t) {
+  const own = t.forms.map((f) => f.hint).filter(Boolean);
+  if (own.length) return t.forms.length === 1 || !t.each ? own[0] : "";
+  const kinds = t.forms.filter((f) => f.reachable).map((f) => ST_KIND[f.kind]).filter((x, i, all) => all.indexOf(x) === i);
+  return !t.each && kinds.length > 1 ? "Comes through " + stOr(kinds) + ". One is enough." : "";
 }
 
 // ---- folders, with the staged moves laid over what the server said
@@ -172,18 +186,21 @@ function stNeed() {
   const d = ST.data, all = d.tools.filter((t) => t.reachable).flatMap(stSplit), picked = all.filter((t) => ST.need.has(t.id)), q = ST.nq.trim().toLowerCase();
   const chips = q ? all.filter((t) => t.label.toLowerCase().includes(q)).slice(0, 14) : all;
   const combos = [];
-  stCmds().forEach((c, ci) => stFolderProfiles().forEach((p) => { const f = stBest(p); if (f) combos.push({ c, ci, p, f, lacks: picked.filter((t) => !stIsOn(t, c, p)) }); }));
-  combos.sort((x, y) => x.lacks.length - y.lacks.length || x.ci - y.ci || y.f.sessions - x.f.sessions);
+  stCmds().forEach((c, ci) => stFolderProfiles().forEach((p) => { const f = stBest(p); if (f) combos.push({ c, ci, p, f, pr: !stPrefer(p) ? 1 : stPrefer(p) === c ? 0 : 2, lacks: picked.filter((t) => !stIsOn(t, c, p)) }); }));
+  // fewest missing, then the command the profile prefers (work on the work login), then the most used folder
+  combos.sort((x, y) => x.lacks.length - y.lacks.length || x.pr - y.pr || y.f.sessions - x.f.sessions || x.ci - y.ci);
+  const about = (c) => (d.commands.find((x) => x.name === c) || {}).about || "";
+  const why = (c) => stEl("p", { class: "st-why" }, stEl("b", {}, "Why this one: "), (c.p ? "your most used folder of profile " + c.p : "your most used folder without a profile") + (c.pr === 0 ? ", with " + c.c + ", the command set for that profile." : ", with " + c.c + ".") + (about(c.c) ? " " + c.c + ": " + about(c.c) : ""));
   const ok = combos.filter((c) => !c.lacks.length), best = combos[0];
   const each = (c) => stEl("div", { class: "st-rows" }, picked.map((t) => { const r = stEval(t, stRes(c.c, c.p)); return stEl("div", { class: "st-row" }, stEl("span", { class: "st-nm" }, t.label), stEl("span", {}, stSay(t, r, c.p), r.on ? null : [" ", stEl("span", { class: "st-fix" }, stFix(t, r, c.c, c.p))])); }));
   const also = (c) => stEl("div", { class: "st-row st-also" }, stEl("span", { class: "mono st-nm" }, c.c), stEl("span", {}, "in " + stIn(c.p) + ", for example ", stEl("button", { type: "button", class: "st-link mono", title: "Check this folder below", click: () => stShow(c.f.path, c.c) }, c.f.display)));
   return stCard("st-need", "search", "What do you need?",
     stEl("label", { class: "st-search" }, sicon("search"), stEl("input", { id: "st-nq", type: "text", value: ST.nq, placeholder: "Find a tool by name", "aria-label": "Find a tool by name", input: (e) => { ST.nq = e.target.value; stDraw(); } })),
-    stEl("div", { class: "st-ticks", role: "group", "aria-label": "Tools you need" }, chips.length ? chips.map((t) => stEl("button", { type: "button", class: "st-tick", "aria-pressed": String(ST.need.has(t.id)), click: () => { ST.need.has(t.id) ? ST.need.delete(t.id) : ST.need.add(t.id); ST.nq = ""; stDraw(); } }, ST.need.has(t.id) ? sicon("check") : null, t.label)) : stEl("span", { class: "dim" }, "No tool has that name.")),
+    stEl("div", { class: "st-ticks", role: "group", "aria-label": "Tools you need" }, chips.length ? chips.map((t) => stEl("button", { type: "button", class: "st-tick", "aria-pressed": String(ST.need.has(t.id)), click: () => { ST.need.has(t.id) ? ST.need.delete(t.id) : ST.need.add(t.id); ST.nq = ""; stDraw(); } }, ST.need.has(t.id) ? sicon("check") : null, stEl("span", { class: "st-tl" }, t.label, stHint(t) ? stEl("small", {}, stHint(t)) : null))) : stEl("span", { class: "dim" }, "No tool has that name.")),
     !picked.length ? stEl("div", { class: "st-wait" }, "Tick one tool or more. The answer is one line to paste.") : !best ? stEl("div", { class: "st-wait" }, "No folder is listed yet, so there is no line to give.") : ok.length ? [
-      stEl("p", { class: "st-ans" }, "Start like this for " + stAnd(picked.map((t) => t.label)) + "."), stCode("cd " + best.f.display + " && " + best.c), each(best),
+      stEl("p", { class: "st-ans" }, "Start like this for " + stAnd(picked.map((t) => t.label)) + "."), stCode("cd " + best.f.display + " && " + best.c), why(best), each(best),
       ok.length > 1 ? [stEl("p", { class: "st-lab" }, "These starts work too"), stEl("div", { class: "st-rows" }, ok.slice(1, 4).map(also), ok.length > 4 ? stEl("div", { class: "st-row" }, stEl("span", { class: "dim" }, "And " + (ok.length - 4) + " more.")) : null)] : stEl("p", { class: "dim" }, "No other start gives all of them.")] : [
-      stEl("p", { class: "st-ans" }, "No single start gives all of them today."), stEl("p", { class: "st-lab" }, "The closest start"), stCode("cd " + best.f.display + " && " + best.c), each(best)]);
+      stEl("p", { class: "st-ans" }, "No single start gives all of them today."), stEl("p", { class: "st-lab" }, "The closest start"), stCode("cd " + best.f.display + " && " + best.c), why(best), each(best)]);
 }
 
 // ---- 3. check a folder: a folder and a start command (or a background job) give a result
@@ -244,17 +261,21 @@ function stTree(folders) {
     const out = Object.assign({}, n, { kids }); out.kids.sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name)); return out; };
   return fix(root);
 }
+// A folder with many folders inside that hold nothing further starts closed, as one row "14 folders inside".
+const ST_MANY = 6;
+const stMany = (k, tree) => k.kids.length >= ST_MANY && k.kids.every((c) => !c.kids.length) && !(tree.kids.length === 1 && tree.kids[0] === k);
 function stTreeView(id, folders) {
   const tree = stTree(folders);
-  if (!ST.open[id]) { const s = new Set(); const walk = (n) => n.kids.forEach((k) => { if (!k.name.startsWith(".") && !k.name.includes("/.")) s.add(k.path); walk(k); }); walk(tree); ST.open[id] = s; }
+  if (!ST.open[id]) { const s = new Set(); const walk = (n) => n.kids.forEach((k) => { if (!k.name.startsWith(".") && !k.name.includes("/.") && !stMany(k, tree)) s.add(k.path); walk(k); }); walk(tree); ST.open[id] = s; }
   const open = ST.open[id], names = ST.data.profiles.filter((p) => !p.job).map((p) => p.name);
   const move = (f) => { const inh = f.kind === "inherited", custom = f.kind === "custom";
     if (custom) return stEl("span", { class: "dim st-small", title: "A hand-written profile file decides here. Edit it by hand." }, "hand-written");
     return stMenu({ cls: "end st-mv", label: "Move to", title: "Move " + f.display + " to another profile", current: f.profile,
       items: names.map((n) => ({ id: n, node: stEl("span", {}, "profile " + n) })).concat([{ id: NONE, node: stEl("span", {}, "no profile"), disabled: inh, title: inh ? "It follows " + f.from + ". Move that folder." : null, right: inh ? stEl("span", { class: "st-small" }, "follows the folder above") : null }]),
       onPick: (p) => { if (p !== f.profile) stMove(f.path, p); } }); };
-  const row = (n) => { if (!n.f) return stEl("span", { class: "st-tn dim" }, n.name);
-    return [stEl("span", { class: "st-tn" }, stEl("button", { type: "button", title: "Check " + n.f.display + " above", click: () => stShow(n.f.path) }, n.name)), ST.staged.has(n.f.path) || stSavedProfile(n.f.path) !== n.f.profile ? stEl("span", { class: "st-after" }, "after Save") : null,
+  const inside = (n) => (n.kids.length && !open.has(n.path) ? stEl("button", { type: "button", class: "st-link st-in", click: () => { open.add(n.path); stDraw(); } }, stPlural(n.kids.length, "folder") + " inside") : null);
+  const row = (n) => { if (!n.f) return [stEl("span", { class: "st-tn dim" }, n.name), inside(n)];
+    return [stEl("span", { class: "st-tn" }, stEl("button", { type: "button", title: "Check " + n.f.display + " above", click: () => stShow(n.f.path) }, n.name)), inside(n), ST.staged.has(n.f.path) || stSavedProfile(n.f.path) !== n.f.profile ? stEl("span", { class: "st-after" }, "after Save") : null,
       stEl("span", { class: "st-n" }, n.f.sessions ? stPlural(n.f.sessions, "session") : ""), move(n.f)]; };
   const view = (node, top) => stEl("ul", { class: top ? "st-tree" : "" }, node.kids.map((k) => { const kids = k.kids.length, isOpen = open.has(k.path);
     return stEl("li", {}, stEl("div", { class: "st-line" }, kids ? stEl("button", { type: "button", class: "st-tog", "aria-expanded": String(isOpen), "aria-label": (isOpen ? "Close " : "Open ") + k.name, click: () => { isOpen ? open.delete(k.path) : open.add(k.path); stDraw(); } }, sicon(isOpen ? "chevron-down" : "chevron-right")) : stEl("span", { class: "st-sp" }), row(k)),
@@ -331,6 +352,7 @@ function stDraw() {
   const y = scrollY, active = document.activeElement, fq = active && active.id === "st-nq", pos = fq ? active.selectionStart : 0;
   const adds = d.commands.filter((c) => c.adds.length).map((c) => c.name + " also adds " + stAnd(c.adds));
   const none = stFolders().filter((f) => f.profile === NONE && f.kind !== "custom"), savedNone = d.folders.filter((f) => f.profile === NONE).length;
+  const sugg = none.filter((f) => f.kind === "none" && f.suggest && d.profiles.some((p) => p.name === f.suggest.profile));
   const rest = d.tools.filter((t) => !t.reachable), bar = stBar(), first = d.commands.length ? d.commands[0].name : null;
   const refresh = stEl("button", { type: "button", class: "act", id: "st-refresh", title: "Read every login's plugins and servers again. It takes a few seconds.", click: async () => { refresh.disabled = true; await loadStart(true); } }, sicon("refresh-cw"), "Read again");
   main.className = "st-page" + (bar ? " has-bar" : "");
@@ -343,7 +365,10 @@ function stDraw() {
     d.hasCommands ? [stEl("div", { class: "st-sec" }, stEl("h2", {}, "Your start commands"), stEl("span", { class: "dim" }, "Each one is a login with its own installs and sign-ins." + (d.noCommand.length ? " " + (d.noCommand.length === 1 ? "One more login, " : "More logins, ") + d.noCommand.join(", ") + (d.noCommand.length === 1 ? ", has" : ", have") + " no start command." : ""))),
       stEl("div", { class: "st-cmds4" }, d.commands.map((c) => stEl("section", { class: "card st-cc" }, stEl("span", { class: "mono st-cn" }, c.name), stEl("span", { class: "st-about" }, c.about), c.adds.length ? stEl("span", { class: "dim st-small" }, "It always adds " + stAnd(c.adds) + ", wherever you start.") : null, c.known ? null : stEl("span", { class: "st-no st-small" }, "Its login folder " + c.dir + " was not found."))))] : null,
     stEl("section", { class: "card", id: "st-noprof" }, stEl("div", { class: "st-plain" }, stEl("h3", {}, "Folders without a profile (" + savedNone + ")"), stEl("span", { class: "dim grow" }, "Sessions here get everything the login has, which is often more than you want."),
-      stEl("button", { type: "button", class: "act", "aria-expanded": String(ST.noprof), click: () => { ST.noprof = !ST.noprof; stDraw(); } }, sicon(ST.noprof ? "chevron-down" : "chevron-right"), ST.noprof ? "Hide the folders" : "Show and move the folders")), ST.noprof ? stTreeView(NONE, none) : null),
+      stEl("button", { type: "button", class: "act", "aria-expanded": String(ST.noprof), click: () => { ST.noprof = !ST.noprof; stDraw(); } }, sicon(ST.noprof ? "chevron-down" : "chevron-right"), ST.noprof ? "Hide the folders" : "Show and move the folders")),
+      sugg.length ? stEl("div", { class: "st-sugg" }, stEl("p", { class: "st-lab" }, sugg.length === 1 ? "One of them looks like it belongs to a profile" : sugg.length + " of them look like they belong to a profile"),
+        stEl("div", { class: "st-rows" }, sugg.map((f) => stEl("div", { class: "st-row" }, stEl("span", { class: "st-nm mono" }, f.display), stEl("span", {}, stEl("button", { type: "button", class: "act", "data-suggest": f.display, title: "Nothing changes until you press Save.", click: () => stMove(f.path, f.suggest.profile) }, "Move to profile " + f.suggest.profile), " ", stEl("span", { class: "st-fix" }, "Suggested because " + f.suggest.why + ".")))))) : null,
+      ST.noprof ? stTreeView(NONE, none) : null),
     stEl("section", { class: "card", id: "st-rest" }, stEl("div", { class: "st-plain" }, stEl("h3", {}, stPlural(rest.length, "tool") + " that no start can turn on today"), stHelp("rest"), stEl("span", { class: "grow" }),
       stEl("button", { type: "button", class: "act", "aria-expanded": String(ST.rest), click: () => { ST.rest = !ST.rest; stDraw(); } }, sicon(ST.rest ? "chevron-down" : "chevron-right"), ST.rest ? "Hide them" : "Show them")),
       ST.rest && first ? stEl("div", { class: "st-hid" }, stEl("div", { class: "st-rows" }, rest.map((t) => { const best = stCmds().map((c) => stEval(t, stRes(c, NONE))).sort((a, b) => ST_RANK.indexOf(a.w) - ST_RANK.indexOf(b.w))[0];

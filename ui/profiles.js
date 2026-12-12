@@ -17,9 +17,9 @@ const GROUPS = [
 ];
 const pmsg = (text, bad) => flash("p-msg", text, bad);
 
-const isOn = (d, t) => (t.kind === "pluginDir" ? d.pluginDirs.includes(t.id) : t.kind === "mcp" ? !d.denied.includes(t.id) : !d.disabledPlugins.includes(t.id));
+const isOn = (d, t) => (t.kind === "pluginDir" ? d.pluginDirs.includes(t.id) : t.kind === "mcp" ? !d.denied.includes(t.id) : t.loginOff ? d.enabledPlugins.includes(t.id) : !d.disabledPlugins.includes(t.id));
 const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id]));
-const draftOf = (p) => ({ pluginDirs: p.pluginDirs.slice(), denied: p.denied.slice(), disabledPlugins: p.disabledPlugins.slice() });
+const draftOf = (p) => ({ pluginDirs: p.pluginDirs.slice(), denied: p.denied.slice(), disabledPlugins: p.disabledPlugins.slice(), enabledPlugins: (p.enabledPlugins || []).slice() });
 const profileNamed = (name) => (P.data ? P.data.profiles.find((p) => p.name === name) || null : null);
 const usersOf = (name) => P.data.folders.filter((f) => f.source.profile === name);
 
@@ -105,7 +105,7 @@ async function saveProfile(btn) {
   P.busy = true; btn.disabled = true; btn.textContent = "Saving"; pmsg("");
   try {
     const tools = P.data.tools;
-    const r = await post("/api/profiles/save", { name: p.name, denied: P.draft.denied, disabledPlugins: P.draft.disabledPlugins,
+    const r = await post("/api/profiles/save", { name: p.name, denied: P.draft.denied, disabledPlugins: P.draft.disabledPlugins, enabledPlugins: P.draft.enabledPlugins,
       pluginDirs: tools.filter((t) => t.kind === "pluginDir" && isOn(P.draft, t)).map((t) => t.id).concat(P.draft.pluginDirs.filter((d) => !tools.some((t) => t.id === d))) });
     if (!r.committed) pmsg("No change to save.");
     else if (r.pushed) pmsg("Saved and pushed: " + r.message);
@@ -176,13 +176,14 @@ function editorCard(p) {
       sw.addEventListener("click", () => {
         if (t.kind === "pluginDir") P.draft.pluginDirs = flip(P.draft.pluginDirs, t.id);
         else if (t.kind === "mcp") P.draft.denied = flip(P.draft.denied, t.id);
+        else if (t.loginOff) P.draft.enabledPlugins = flip(P.draft.enabledPlugins, t.id);  // off in the login: the profile turns it on
         else P.draft.disabledPlugins = flip(P.draft.disabledPlugins, t.id);
         renderProfiles();
       });
       list.append(el("li", { class: "tl-row" + (v ? "" : " off") + (diff.has(t.id) ? " changed" : "") },
         el("span", { class: "tl-label" }, t.label),
         el("code", { class: "tl-id" }, t.id),
-        t.locked ? el("span", { class: "badge-lock", title: "Always on" }, sicon("lock"), "always on") : diff.has(t.id) ? el("span", { class: "badge-chg" }, "changed") : el("span", {}),
+        t.locked ? el("span", { class: "badge-lock", title: "Always on" }, sicon("lock"), "always on") : diff.has(t.id) ? el("span", { class: "badge-chg" }, "changed") : t.loginOff ? el("span", { class: "badge-lock", title: "The login has this plugin switched off. It is on only where a profile turns it on." }, "off in the login") : el("span", {}),
         sw));
     }
     kids.push(el("div", { class: "tg" }, el("div", { class: "tg-head" }, sicon(g.icon, "tg-ic"), el("h4", {}, g.title), el("span", { class: "tg-n" }, on + " of " + tools.length + " on")),
@@ -193,7 +194,7 @@ function editorCard(p) {
   revert.addEventListener("click", () => { P.draft = null; renderProfiles(); });
   const save = el("button", { type: "button", class: "act primary", disabled: !n }, "Save and push");
   save.addEventListener("click", () => saveProfile(save));
-  kids.push(el("div", { class: "savebar" + (n ? " dirty" : "") }, el("span", {}, n ? n + (n === 1 ? " unsaved change" : " unsaved changes") + " to " + p.name : "No unsaved changes"), el("span", { class: "grow" }), revert, save));
+  kids.push(el("div", { class: "savebar" + (n ? " dirty" : "") }, el("span", {}, n ? n + (n === 1 ? " unsaved change" : " unsaved changes") + " to " + p.name : "No unsaved changes"), el("span", { class: "grow" }), el("span", { class: "save-hint" }, "Saves the profile's files and pushes them to git."), revert, save));
   return el("section", { class: "card editor" }, kids);
 }
 
@@ -210,12 +211,10 @@ function renderProfiles() {
   if (P.folder && !d.folders.some((x) => x.path === P.folder)) P.folder = null;
   if (!P.editing && !P.folder) P.editing = d.profiles.length ? d.profiles[0].name : null;
   renderProfilesTree();
-  const refreshBtn = el("button", { type: "button", class: "act ic-btn" }, sicon("refresh-cw"), "Refresh tools");
-  refreshBtn.addEventListener("click", async () => { refreshBtn.disabled = true; await loadProfiles(true); });
   const kids = [el("div", { class: "p-bar" },
     el("span", { class: "dim" }, "Which tools new sessions get in each folder. Running sessions keep theirs until restarted."),
     d.auditFindings ? el("span", { class: "warn-chip" }, d.auditFindings + (d.auditFindings === 1 ? " cleanup finding" : " cleanup findings") + (d.auditHint ? ": run " + d.auditHint : "")) : null,
-    el("span", { class: "grow" }), refreshBtn)];
+    el("span", { class: "grow" }))];  // one refresh for the whole tab: "Read again" on the overview
   if (d.toolsError) kids.push(el("p", { class: "h-msg bad" }, "MCP servers unavailable: " + d.toolsError));
   kids.push(scopeCard());
   const p = profileNamed(P.editing);

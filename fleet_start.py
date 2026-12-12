@@ -17,7 +17,15 @@ The start commands live only in the machine's profiles.json, never in this repos
 
 `dir` is the login's config folder, `about` one plain sentence, `adds` the plugin folders the command adds in every
 folder. `jobs` names the commands whose logins background jobs run on and `job_profile` the profile such a job
-gets; a job takes nothing from a start command's `adds`.
+gets; a job takes nothing from a start command's `adds`. Two more optional keys:
+
+    {"prefer": {"office": "@work"}, "hints": {"browser-a": "a browser with nothing signed in"}}
+
+`prefer` names the start command to recommend for a profile's folders (work belongs on the work login), and
+`hints` gives one plain line for a plugin, server or connector by its name, shown beside it.
+
+A folder without a profile gets a suggestion (`suggest`) when the listed folders below it mostly use one profile,
+when the folders beside it whose name starts with the same word do, or when its name holds a profile's name.
 
 One tool, one row: a plugin, a local MCP server and a claude.ai connector of the same name are forms of one tool
 (`notes`, `claude.ai Notes`), and so is a longer name whose first word is that name (`notes-next`). Local servers
@@ -152,6 +160,37 @@ def group(forms):
     return tools
 
 
+def suggestions(folders, profile_names):
+    """{path: {"profile", "why"}} for folders without a profile, as the module text says. Folders inside a hidden
+    folder get none: they follow the folder above once that one moves."""
+    out = {}
+    with_profile = [f for f in folders if f["source"].get("profile") in profile_names]
+    for f in folders:
+        if f["source"]["kind"] != "none" or "/." in f["path"]:
+            continue
+        base = os.path.basename(f["path"])
+        words = _words(base)
+        below = [g["source"]["profile"] for g in with_profile if g["path"].startswith(f["path"] + "/")]
+        beside = [g for g in with_profile if os.path.dirname(g["path"]) == os.path.dirname(f["path"])
+                  and words and _words(os.path.basename(g["path"]))[:1] == words[:1]]
+        pick = None
+        for votes, why in ((below, "most folders below it use it"),
+                           ([g["source"]["profile"] for g in beside],
+                            "%s beside it uses it" % (beside[0]["display"] if beside else ""))):
+            if votes:
+                top = max(sorted(set(votes)), key=votes.count)
+                if votes.count(top) * 2 > len(votes):
+                    pick = {"profile": top, "why": why}
+                    break
+        if not pick:
+            named = [n for n in profile_names if n in words]
+            if len(named) == 1:
+                pick = {"profile": named[0], "why": "its name holds the profile's name"}
+        if pick:
+            out[f["path"]] = pick
+    return out
+
+
 def _server_keys(names):
     return {re.sub(r"[^A-Za-z0-9_-]", "_", n.strip()) for n in names}
 
@@ -207,6 +246,9 @@ def build(conf, profile_data, accounts, sources=None):
     if not any(p["name"] == job_profile for p in profiles):
         job_profile = ""
     jobs = [n for n in _strings(conf.get("jobs")) if any(c["name"] == n for c in commands)] if job_profile else []
+    prefer = conf.get("prefer") if isinstance(conf.get("prefer"), dict) else {}
+    hints = conf.get("hints") if isinstance(conf.get("hints"), dict) else {}
+    suggest = suggestions(profile_data.get("folders") or [], [p["name"] for p in profiles if p["name"] != job_profile])
     logins = [a["name"] for a in accounts.get("accounts") or []]
     forms = forms_of(profile_data, accounts, sources, commands, default_dirs)
     empty = {f["key"]: f["name"] for f in forms if f.get("empty")}  # plugin folders where no skill was found
@@ -254,7 +296,9 @@ def build(conf, profile_data, accounts, sources=None):
         off = {"plugin:" + k for k in p.get("disabledPlugins") or []} \
             | {"mcp:" + d[5:] for d in p.get("denied") or [] if d.startswith("mcp__")} \
             | {"mcp:" + k for k in _server_keys(p.get("deniedServers") or [])}
+        pref = prefer.get(p["name"])
         shown_profiles.append({"name": p["name"], "repo": p.get("repo", ""), "job": p["name"] == job_profile,
+                               "prefer": pref if any(c["name"] == pref for c in commands) else "",
                                "adds": names(adds), "turnsOff": names(off),
                                "emptyDirs": [empty[d] for d in p.get("pluginDirs") or [] if d in empty],
                                "claudeAiOff": bool(p.get("claudeAiOff")),
@@ -269,10 +313,13 @@ def build(conf, profile_data, accounts, sources=None):
         "jobProfile": job_profile,
         "profiles": shown_profiles,
         "folders": [{"path": f["path"], "display": f["display"], "sessions": f["sessions"], "kind": f["source"]["kind"],
-                     "profile": f["source"].get("profile") or NONE, "from": f["source"].get("from")} for f in folders],
+                     "profile": f["source"].get("profile") or NONE, "from": f["source"].get("from"),
+                     "suggest": suggest.get(f["path"])} for f in folders],
         "tools": [{"id": t["id"], "label": t["label"], "each": t["each"], "reachable": t["id"] in reachable,
                    "forms": [{"id": f["id"], "kind": f["kind"], "name": f["name"], "via": f["via"], "variant": f["variant"],
-                              "skills": f["skills"], "reachable": f["id"] in reachable} for f in t["forms"]]}
+                              "skills": f["skills"], "reachable": f["id"] in reachable,
+                              "hint": hints[f["name"]] if isinstance(hints.get(f["name"]), str) else ""}
+                             for f in t["forms"]]}
                   for t in tools],
         "results": results,
         "notes": list(accounts.get("notes") or []),
