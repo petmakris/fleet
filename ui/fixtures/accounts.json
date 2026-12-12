@@ -1,0 +1,173 @@
+{
+ "accounts": [
+  {
+   "name": "~/.claude",
+   "shared": [
+    "~/.claude-second"
+   ],
+   "bad": ""
+  },
+  {
+   "name": "~/.claude-work",
+   "shared": [],
+   "bad": ""
+  },
+  {
+   "name": "~/.claude-spare",
+   "shared": [],
+   "bad": ""
+  }
+ ],
+ "rows": [
+  {
+   "group": "plugin",
+   "id": "lint@market",
+   "label": "lint",
+   "sub": "market",
+   "cells": {
+    "~/.claude": "off",
+    "~/.claude-work": "on",
+    "~/.claude-spare": "not installed"
+   },
+   "differs": true
+  },
+  {
+   "group": "plugin",
+   "id": "notes@market",
+   "label": "notes",
+   "sub": "market",
+   "cells": {
+    "~/.claude": "on",
+    "~/.claude-work": "on",
+    "~/.claude-spare": "not installed"
+   },
+   "differs": true
+  },
+  {
+   "group": "plugin",
+   "id": "pages@market",
+   "label": "pages",
+   "sub": "market",
+   "cells": {
+    "~/.claude": "on",
+    "~/.claude-work": "not installed",
+    "~/.claude-spare": "not installed"
+   },
+   "differs": true
+  },
+  {
+   "group": "mcp",
+   "id": "browser",
+   "label": "browser",
+   "sub": "",
+   "cells": {
+    "~/.claude": "connected",
+    "~/.claude-work": "absent",
+    "~/.claude-spare": "unknown"
+   },
+   "differs": true
+  },
+  {
+   "group": "mcp",
+   "id": "claude_ai_Mail",
+   "label": "claude.ai Mail",
+   "sub": "claude.ai connector",
+   "cells": {
+    "~/.claude": "connected",
+    "~/.claude-work": "connected",
+    "~/.claude-spare": "unknown"
+   },
+   "differs": true
+  },
+  {
+   "group": "mcp",
+   "id": "claude_ai_Chat",
+   "label": "claude_ai_Chat",
+   "sub": "",
+   "cells": {
+    "~/.claude": "denied",
+    "~/.claude-work": "denied",
+    "~/.claude-spare": "unknown"
+   },
+   "differs": true
+  },
+  {
+   "group": "mcp",
+   "id": "tracker",
+   "label": "tracker",
+   "sub": "",
+   "cells": {
+    "~/.claude": "needs sign-in",
+    "~/.claude-work": "connected",
+    "~/.claude-spare": "unknown"
+   },
+   "differs": true
+  },
+  {
+   "group": "mcp",
+   "id": "wiki",
+   "label": "wiki",
+   "sub": "",
+   "cells": {
+    "~/.claude": "absent",
+    "~/.claude-work": "failed",
+    "~/.claude-spare": "unknown"
+   },
+   "differs": true
+  },
+  {
+   "group": "skill",
+   "id": "notes|notes",
+   "label": "notes:notes",
+   "sub": "notes",
+   "cells": {
+    "~/.claude": "every session",
+    "~/.claude-work": "every session",
+    "~/.claude-spare": "off"
+   },
+   "differs": true
+  },
+  {
+   "group": "skill",
+   "id": "notes|tidy",
+   "label": "notes:tidy",
+   "sub": "notes",
+   "cells": {
+    "~/.claude": "typed only",
+    "~/.claude-work": "typed only",
+    "~/.claude-spare": "off"
+   },
+   "differs": true
+  },
+  {
+   "group": "skill",
+   "id": "Your skills|my-env",
+   "label": "my-env",
+   "sub": "Your skills",
+   "cells": {
+    "~/.claude": "every session",
+    "~/.claude-work": "name only",
+    "~/.claude-spare": "every session"
+   },
+   "differs": true
+  },
+  {
+   "group": "skill",
+   "id": "Your skills|shop",
+   "label": "shop",
+   "sub": "Your skills",
+   "cells": {
+    "~/.claude": "every session",
+    "~/.claude-work": "every session",
+    "~/.claude-spare": "every session"
+   },
+   "differs": false
+  }
+ ],
+ "notes": [
+  "~/.claude-spare: its MCP servers could not be read (claude mcp list failed).",
+  "MCP status is what `claude mcp list` saw just now; a server that failed may only be down."
+ ],
+ "differ": 11,
+ "home": "/home/someone"
+}

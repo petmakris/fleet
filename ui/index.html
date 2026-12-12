@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/backdrop.css">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/skills.css">
+<link rel="stylesheet" href="/accounts.css">
 <link rel="stylesheet" href="/profiles.css">
 </head>
 <body class="bd bd-mist bd-soft">
@@ -46,7 +47,17 @@
   </section>
   <section class="view" id="view-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
     <div id="sk-msg" role="status" class="h-msg toast"></div>
-    <section class="card">
+    <div class="sk-mode"><div id="sk-mode" class="seg" role="group" aria-label="Skills view">
+      <button type="button" id="mode-tree" aria-pressed="true">Skills</button>
+      <button type="button" id="mode-accounts" aria-pressed="false">Accounts side by side</button></div></div>
+    <section class="card" id="ac-card" hidden>
+      <div class="card-head"><h3>Accounts side by side</h3><span class="count" id="n-differ"></span>
+        <span class="grow"></span><div id="ac-only" class="seg" role="group" aria-label="Rows shown"></div>
+        <button class="act ic-btn" type="button" id="ac-refresh">Refresh</button></div>
+      <div id="ac-notes" role="status" class="ac-notes"></div>
+      <div id="ac-body" class="ac-body"></div>
+    </section>
+    <section class="card" id="sk-main">
       <div class="card-head"><h3>Skills</h3><span class="count" id="n-skills"></span>
         <span class="grow"></span><button class="act ic-btn" type="button" id="sk-refresh">Refresh</button></div>
       <div id="sk-notices" role="status"></div>
@@ -76,5 +87,6 @@
 <script src="/kit.js"></script>
 <script src="/profiles.js"></script>
 <script src="/skills.js"></script>
+<script src="/accounts.js"></script>
 </body>
 </html>

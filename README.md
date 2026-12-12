@@ -90,7 +90,8 @@ fleet doctor | install               check, and fix, this computer's setup
 
 The page also has a **Profiles** view (which launch profile each folder uses, and what each profile switches on or
 off) and a **Skills** view (every skill this computer's accounts can reach, what each costs every session, and
-switches per account). The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
+switches per account, with an **Accounts side by side** view that marks the plugins, MCP servers and skills one
+account has and another lacks). The full design, state and every flag: [docs/fleet.md](docs/fleet.md).
 
 ## Install
 

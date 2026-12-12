@@ -1,11 +1,12 @@
 """fleet page: this computer's page, served on loopback (`fleet ui`; `fleet ui url` prints the sign-in link).
 
-One page, four views (ui/index.html, app.js, app.css; skills.js and profiles.js): Clusters, the live Sessions
+One page, four views (ui/index.html, app.js, app.css; skills.js, accounts.js and profiles.js): Clusters, the live Sessions
 list, Profiles and Skills (restored on 12 December 2026, for this computer only). Routes, exactly:
   GET  /api/sessions          the live list (`fleet sessions --json` rows)
   GET  /api/clusters          fleet_watch.show(name) for every cluster
   GET  /api/profiles          fleet_profiles.read_config: each folder's launch profile, what each profile keeps
   GET  /api/skills            fleet_skills.scan under one machine node, with the last undoable change
+  GET  /api/accounts          fleet_accounts.compare: plugins, MCP servers and skills of every account side by side
   POST /api/open              {id} or {cluster, member}      -> fleet_tab.open(target)
   POST /api/clusters/brief    {cluster, text}                -> one line to the manager (`fleet cluster brief`)
   POST /api/stop              {id}                           -> `fleet stop <id>`
@@ -319,6 +320,10 @@ class Backend:
         env["last"] = ctl.last_change(ctx)
         return sk.merge({ctx.machine: env})
 
+    def accounts(self):
+        import fleet_accounts as acc
+        return acc.compare(self._skills_ctx())
+
     def skills_op(self, op):
         """One control op for this computer. The page names the computer node it shows; any other is refused."""
         import fleet_skills_ctl as ctl
@@ -388,6 +393,9 @@ class FixtureBackend(Backend):
 
     def skills(self):
         return self._read("skills.json")
+
+    def accounts(self):
+        return self._read("accounts.json")
 
     def skills_op(self, op):
         self._wrote({"skills_op": op})
@@ -477,7 +485,8 @@ def page_post(path, body, backend):
 def make_handler(backend, token):
     writes = PAGE_POSTS
     api = {"/api/sessions": backend.sessions, "/api/clusters": backend.clusters,  # loopback only, like the writes
-           "/api/profiles": backend.profiles, "/api/skills": backend.skills}
+           "/api/profiles": backend.profiles, "/api/skills": backend.skills,
+           "/api/accounts": backend.accounts}
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fleet-page"

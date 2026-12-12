@@ -7,7 +7,7 @@ build are `docs/fleet.md`; a change that makes it untrue fixes that file in the 
 - **Public repo.** No machine, host, company or account names in code, tests or docs.
 - **Stdlib only, Python 3.9+.** Nothing to install for the plugin itself.
 - **Only documented `claude` commands:** `agents --json`, `stop`, `rm`, `attach`, `--bg`, `--name`, `--settings`,
-  `--permission-mode`. Never `--resume` on a listed session; never read under an account folder's `jobs`,
+  `--permission-mode`; for Profiles and Skills also `plugin list --json` and `mcp list`. Never `--resume` on a listed session; never read under an account folder's `jobs`,
   `daemon` or `sessions`.
 - **One computer.** Nothing reaches another computer; `test_nothing_in_fleet_knows_another_computer_or_the_cut_parts`
   keeps them out.

@@ -13,7 +13,7 @@ The page also has two views of this computer's Claude setup, restored on 12 Dece
 [Profiles and Skills](#profiles-and-skills)): which launch profile each folder uses, and which skills each account gets.
 
 It uses only documented `claude` commands: `agents --json`, `stop`, `rm`, `attach`, `--bg`, `--name`,
-`--settings` and `--permission-mode`. It never reads under an account folder's `jobs`, `daemon` or `sessions`.
+`--settings` and `--permission-mode`, and for Profiles and Skills `plugin list --json` and `mcp list`. It never reads under an account folder's `jobs`, `daemon` or `sessions`.
 Nothing polls: the hook runs after each answer, and a read happens when someone asks.
 
 ## Install
@@ -66,6 +66,7 @@ with one line on stderr, 2 bad arguments.
 | `fleet_page.py`, `ui/` | The local page: Clusters, Sessions, Profiles and Skills views; `fleet profile`. |
 | `fleet_profiles.py`, `ui/profiles.js` | Launch profiles: each folder's `.claude-launch`, each profile's `.args` and `.json`, saving a profile. |
 | `fleet_skills.py`, `fleet_skills_ctl.py`, `ui/skills.js` | The skills tree and its cost per account, and the switches, edits, undo and commit the Skills view makes. |
+| `fleet_accounts.py`, `ui/accounts.js` | Accounts side by side: plugins, MCP servers and skills per account, the differences marked. |
 | `fleet_doctor.py` | `fleet doctor` and `fleet install`: the checks, the `fleet` command it writes, the `PATH` line. |
 
 ## Profiles and Skills
@@ -98,6 +99,22 @@ every session) and only then written (`op: apply` with the preview's token). It 
 a description or a skill file, set a plugin setting, undo the last change and commit an edited file. An installed
 plugin copy is read only. Every settings change is also kept in `$FLEET_HOME/settings-overrides.json`, so a setup
 script that rewrites `settings.json` can apply it again.
+
+**Accounts side by side** (`GET /api/accounts`, `fleet_accounts.py`; the Skills tab's second view, added 12 December
+2026). One column per account (accounts that share one `settings.json` are one column) and one row per plugin, MCP
+server and skill, so what one account has and another lacks shows at once. It opens on "Only differences". Read-only.
+
+| Rows | Words | Read from |
+|---|---|---|
+| Plugins | on, off, not installed | `claude plugin list --json` with `CLAUDE_CONFIG_DIR` set to the account |
+| MCP servers | connected, needs sign-in, failed, denied, absent | `claude mcp list` per account, claude.ai connectors included; `deniedMcpServers` and `mcp__<server>` deny rules in its `settings.json` |
+| Skills | every session, name only, typed only, off | the Skills scan above |
+
+The accounts are read at once, one thread each; `claude mcp list` checks every server's health, so a read takes a
+few seconds. Only a server's name and status are kept, never its command, address, arguments, environment or
+headers. A cell is `unknown` when that account's command failed, and a note says so. When `~/.claude` has both
+`~/.claude/.claude.json` and `~/.claude.json`, a note says that a session started with `CLAUDE_CONFIG_DIR=~/.claude`
+and one started without it see different user MCP servers; the view reads the first.
 
 ## Clusters
 

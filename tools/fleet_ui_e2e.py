@@ -1,11 +1,11 @@
 """End-to-end browser check of the fleet page, in Playwright's headless Chromium, against fixture JSON.
 
 The server is this checkout's fleet_page.py with FLEET_PAGE_FIXTURES pointing at a scratch copy of
-ui/fixtures (sessions.json, clusters.json, profiles.json and skills.json, the shapes `fleet sessions --json` and `fleet cluster show
+ui/fixtures (sessions.json, clusters.json, profiles.json, skills.json and accounts.json, the shapes `fleet sessions --json` and `fleet cluster show
 --json` give), so nothing touches a real session or ~/.claude. A write is recorded in the folder's writes.json
 instead of acting. It drives the Clusters view, Open, the ask box's "sent, waiting" state, the Sessions view and
 its State filter, the Profiles view (set a folder's profile, save a switch), the Skills view (sources, account picker,
-reading pane, a staged plugin switch), light also when the system is dark, and 390 px, printing each PASS or FAIL and the computed styles it measured. The
+reading pane, a staged plugin switch, accounts side by side), light also when the system is dark, and 390 px, printing each PASS or FAIL and the computed styles it measured. The
 exit code is the number of failures.
 
     uv run --with playwright python tools/fleet_ui_e2e.py
@@ -250,6 +250,26 @@ def main():
                 assert ops and ops[-1]["op"] == "preview" and ops[-1]["changes"][0]["kind"] == "plugin", ops
             check("a plugin switch in Skills stages a change and asks for a preview first", skills_preview)
 
+            def accounts():
+                page.locator("#mode-accounts").click()
+                expect(page.locator("#ac-card")).to_be_visible()
+                assert page.locator("#sk-main").is_hidden()
+                expect(page.locator("#ac-plugin table")).to_be_visible()
+                expect(page.locator("#n-differ")).to_contain_text("11 differences")
+                heads = page.locator("#ac-plugin thead th").all_inner_texts()
+                assert any("~/.claude-work" in h for h in heads) and any("also ~/.claude-second" in h for h in heads), heads
+                assert page.locator("tr:not(.ac-diff) td").count() == 0, "a row that agrees shows under Only differences"
+                row = page.locator("#ac-plugin tbody tr", has_text="lint")
+                assert row.locator(".ac-tag").all_inner_texts() == ["off", "on", "not installed"], row.inner_text()
+                expect(page.locator("#ac-notes")).to_contain_text("could not be read")
+                page.screenshot(path=os.path.join(SHOTS, "accounts.png"), full_page=True)
+                page.locator("#ac-only button", has_text="Everything").click()
+                assert page.locator("#ac-skill tbody tr:not(.ac-diff)").count() >= 1
+                page.locator("#ac-only button", has_text="Only differences").click()
+                page.locator("#mode-tree").click()
+                expect(page.locator("#sk-main")).to_be_visible()
+            check("Accounts side by side shows one column per account and only the rows that differ", accounts)
+
             def dark():
                 page.emulate_media(color_scheme="dark")
                 page.locator("#tab-clusters").click()
@@ -279,6 +299,11 @@ def main():
                     time.sleep(0.3)
                     assert page.evaluate("document.documentElement.scrollWidth") <= 390, "sideways scroll in " + tab
                     page.screenshot(path=os.path.join(SHOTS, tab + "-390.png"), full_page=True)
+                page.locator("#mode-accounts").click()
+                time.sleep(0.3)
+                assert page.evaluate("document.documentElement.scrollWidth") <= 390, "sideways scroll in accounts"
+                page.screenshot(path=os.path.join(SHOTS, "accounts-390.png"), full_page=True)
+                page.locator("#mode-tree").click()
             check("390 px: no sideways scroll and 44 px targets", phone)
 
             def quiet():
